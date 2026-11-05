@@ -1,0 +1,61 @@
+# Servidor (VPS): producción y staging, cada uno con su propia base de datos.
+# Uso: copiar .env.example a .env, completarlo y correr `docker compose up -d --build`.
+# Solo Caddy publica puertos; las apps y las bases quedan en la red interna.
+x-app-env: &appenv
+  NODE_ENV: production
+  ADMIN_EMAIL: ${ADMIN_EMAIL}
+  INVITE_CODE: ${INVITE_CODE}
+  UNLOCK_THRESHOLD: ${UNLOCK_THRESHOLD:-4}
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [app, app-staging]
+
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      <<: *appenv
+      DATABASE_URL: postgres://curso:${DB_PASSWORD}@db:5432/curso
+    depends_on: [db]
+
+  app-staging:
+    build: .
+    restart: unless-stopped
+    environment:
+      <<: *appenv
+      DATABASE_URL: postgres://curso:${DB_PASSWORD}@db-staging:5432/curso
+    depends_on: [db-staging]
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: curso
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: curso
+    volumes: [db_data:/var/lib/postgresql/data]
+
+  db-staging:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: curso
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: curso
+    volumes: [db_staging_data:/var/lib/postgresql/data]
+
+volumes:
+  caddy_data:
+  caddy_config:
+  db_data:
+  db_staging_data:

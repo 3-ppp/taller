@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pantalla de clase</title>
+  <style>
+    :root { --bg:#0b0c0b; --fg:#ffffff; --muted:#b8b6a8; --accent:#7fe3c0; --card:#181a18; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--fg); font:28px/1.4 system-ui, sans-serif; padding:32px 48px; }
+    h1 { font-size:44px; margin:0 0 16px; }
+    .bar { height:28px; background:#2a2c29; border-radius:99px; overflow:hidden; margin-bottom:8px; }
+    .bar i { display:block; height:100%; background:var(--accent); transition:width .6s; }
+    .mod { margin:18px 0 28px; color:var(--muted); }
+    .item { background:var(--card); border-radius:14px; padding:18px 24px; margin:14px 0; border-left:8px solid var(--accent); animation:in .5s; }
+    .item small { color:var(--muted); font-size:22px; display:block; }
+    .item b { color:var(--accent); }
+    .item a { color:var(--fg); word-break:break-all; }
+    .login { color:var(--muted); }
+    @keyframes in { from { opacity:0; transform:translateY(-12px); } to { opacity:1; transform:none; } }
+  </style>
+</head>
+<body>
+  <h1>Entregas del grupo</h1>
+  <div class="bar"><i id="total" style="width:0"></i></div>
+  <div class="mod" id="mods"></div>
+  <div id="feed"></div>
+  <script>
+    const feed = document.getElementById("feed");
+    function add(s, animate = true) {
+      const item = document.createElement("div");
+      item.className = "item";
+      if (!animate) item.style.animation = "none";
+      const who = document.createElement("small");
+      who.textContent = s.task;
+      const b = document.createElement("b");
+      b.textContent = s.name;
+      const body = document.createElement("div");
+      if (s.kind === "link" && /^https?:\/\//i.test(s.content)) {
+        const a = document.createElement("a");
+        a.href = s.content; a.target = "_blank"; a.rel = "noopener"; a.textContent = s.content;
+        body.append(b, ": ", a);
+      } else body.append(b, ": ", s.content);
+      item.append(who, body);
+      feed.prepend(item);
+    }
+    async function loadStats(modules) {
+      document.getElementById("total").style.width = Math.round(100 * modules.reduce((a, m) => a + m.progress, 0) / (modules.length || 1)) + "%";
+      document.getElementById("mods").replaceChildren(...modules.map((m) => {
+        const d = document.createElement("div");
+        d.textContent = `${m.unlocked ? "●" : "🔒"} ${m.title}: ${Math.round(m.progress * 100)}%`;
+        return d;
+      }));
+    }
+    async function start() {
+      const res = await fetch("/api/class/recent");
+      if (!res.ok) { document.body.innerHTML = '<p class="login">Iniciá sesión como docente en la app y volvé a abrir esta pantalla.</p>'; return; }
+      const data = await res.json();
+      loadStats(data.modules);
+      data.submissions.forEach((s) => add(s, false));
+      new EventSource("/api/class/stream").onmessage = async (e) => {
+        add(JSON.parse(e.data));
+        const r = await fetch("/api/class/recent");
+        if (r.ok) loadStats((await r.json()).modules);
+      };
+    }
+    start();
+  </script>
+</body>
+</html>

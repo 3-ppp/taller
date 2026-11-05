@@ -1,0 +1,21 @@
+# Desarrollo local: docker compose -f compose.dev.yml up --build
+# App en http://localhost:3000
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: curso
+      POSTGRES_PASSWORD: curso
+      POSTGRES_DB: curso
+    volumes: [dbdata:/var/lib/postgresql/data]
+  app:
+    build: .
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://curso:curso@db:5432/curso
+      ADMIN_EMAIL: docente@example.com
+      INVITE_CODE: ""
+    ports: ["3000:3000"]
+    depends_on: [db]
+volumes:
+  dbdata:

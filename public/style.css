@@ -1,0 +1,28 @@
+:root { --bg:#fbfaf7; --fg:#1d1d1b; --muted:#6b6a64; --card:#fff; --line:#e3e1d9; --accent:#2f5d50; --accent-fg:#fff; --warn:#a4452c; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#161715; --fg:#f1efe8; --muted:#a5a396; --card:#1f201d; --line:#33342f; --accent:#7fc4ad; --accent-fg:#10201a; --warn:#e08a70; }
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 system-ui, sans-serif; }
+header { display:flex; justify-content:space-between; align-items:center; padding:12px 20px; border-bottom:1px solid var(--line); }
+header a { color:var(--fg); text-decoration:none; font-weight:600; }
+main { max-width:760px; margin:0 auto; padding:24px 16px 64px; }
+h1,h2 { line-height:1.2; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin:12px 0; }
+.muted { color:var(--muted); }
+.error { color:var(--warn); min-height:1.4em; }
+label { display:block; margin:10px 0 4px; font-weight:600; }
+input, textarea { width:100%; padding:10px; font:inherit; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:8px; }
+button { font:inherit; padding:9px 16px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:var(--accent-fg); cursor:pointer; }
+button.ghost { background:transparent; color:var(--fg); border-color:var(--line); }
+button:disabled { opacity:.5; cursor:not-allowed; }
+.bar { height:12px; background:var(--line); border-radius:99px; overflow:hidden; }
+.bar > i { display:block; height:100%; background:var(--accent); transition:width .5s; }
+.row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.row.between { justify-content:space-between; }
+.lock { color:var(--muted); }
+.done { color:var(--accent); font-weight:600; }
+a.module { display:block; text-decoration:none; color:inherit; }
+ol.steps { padding-left:20px; margin:8px 0; }
+.prose h1 { font-size:1.6rem; } .prose h2 { font-size:1.2rem; margin-top:1.6em; }
+@media (max-width: 480px) { main { padding:16px 12px 48px; } }

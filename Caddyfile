@@ -1,0 +1,11 @@
+# {$DOMAIN} es tu dominio (por ejemplo, curso.tudominio.com).
+# Caddy obtiene y renueva el certificado HTTPS solo.
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy app:3000
+}
+
+staging.{$DOMAIN} {
+	encode gzip
+	reverse_proxy app-staging:3000
+}
