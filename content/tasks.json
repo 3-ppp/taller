@@ -1,17 +1,91 @@
 {
   "01-mapa-del-territorio": [
-    { "key": "e1-registro", "title": "Registrarte en la app del curso", "kind": "text", "steps": ["Creá tu cuenta con tu mail.", "Escribí una frase: ¿qué esperás del curso?"] },
-    { "key": "e1-github-agente", "title": "Crear cuenta de GitHub e instalar el agente", "kind": "link", "steps": ["Creá una cuenta en github.com.", "Instalá OpenCode siguiendo la guía de tu sistema operativo.", "Pegá el link a tu perfil de GitHub."] },
-    { "key": "e1-pagina-personal", "title": "Publicar tu página personal con el agente", "kind": "link", "steps": ["Pedile al agente una página personal.", "Subila a un repositorio de GitHub.", "Publicala en Vercel.", "Pegá el link público."] }
+    {
+      "key": "e1-encuesta",
+      "title": "Completar la encuesta de nivel",
+      "kind": "form",
+      "steps": [
+        "Respondé las preguntas con sinceridad: no es un examen.",
+        "Sirve para adaptar el curso a tu nivel y a tus ideas.",
+        "Tus respuestas las ve solo el docente."
+      ]
+    },
+    {
+      "key": "e1-github-agente",
+      "title": "Crear cuenta de GitHub e instalar el agente",
+      "kind": "link",
+      "steps": [
+        "Creá una cuenta en github.com.",
+        "Instalá OpenCode siguiendo la guía de tu sistema operativo.",
+        "Pegá el link a tu perfil de GitHub."
+      ]
+    },
+    {
+      "key": "e1-pagina-personal",
+      "title": "Publicar tu página personal con el agente",
+      "kind": "link",
+      "steps": [
+        "Pedile al agente una página personal.",
+        "Subila a un repositorio de GitHub.",
+        "Publicala en Vercel.",
+        "Pegá el link público."
+      ]
+    }
   ],
   "02-los-datos": [
-    { "key": "e2-idea", "title": "Elegir la idea de tu app", "kind": "text", "steps": ["Elegí una idea (gastos, lecturas, turnos, inventario).", "Escribí en 2 líneas qué guarda tu app."] },
-    { "key": "e2-tablas", "title": "Diseñar las tablas", "kind": "text", "steps": ["Listá las tablas y sus columnas.", "Indicá cómo se relacionan."] },
-    { "key": "e2-primera-version", "title": "Primera versión conectada a la base de datos", "kind": "link", "steps": ["Pedile al agente la primera versión con Supabase.", "Pegá el link y una pregunta que te haya surgido."] }
+    {
+      "key": "e2-idea",
+      "title": "Elegir la idea de tu app",
+      "kind": "text",
+      "steps": [
+        "Elegí una idea (gastos, lecturas, turnos, inventario).",
+        "Escribí en 2 líneas qué guarda tu app."
+      ]
+    },
+    {
+      "key": "e2-tablas",
+      "title": "Diseñar las tablas",
+      "kind": "text",
+      "steps": [
+        "Listá las tablas y sus columnas.",
+        "Indicá cómo se relacionan."
+      ]
+    },
+    {
+      "key": "e2-primera-version",
+      "title": "Primera versión conectada a la base de datos",
+      "kind": "link",
+      "steps": [
+        "Pedile al agente la primera versión con Supabase.",
+        "Pegá el link y una pregunta que te haya surgido."
+      ]
+    }
   ],
   "03-publicar-y-usar-ia": [
-    { "key": "e3-publicar", "title": "Publicar tu web app en Vercel", "kind": "link", "steps": ["Desplegá tu app.", "Pegá el link público."] },
-    { "key": "e3-tarea-1", "title": "Resolver una tarea real con IA", "kind": "text", "steps": ["Contá qué tarea era, qué le pediste a la IA y cómo salió."] },
-    { "key": "e3-tarea-2", "title": "Resolver una segunda tarea real con IA", "kind": "text", "steps": ["Contá qué tarea era, qué le pediste a la IA y cómo salió."] }
+    {
+      "key": "e3-publicar",
+      "title": "Publicar tu web app en Vercel",
+      "kind": "link",
+      "steps": [
+        "Desplegá tu app.",
+        "Pegá el link público."
+      ]
+    },
+    {
+      "key": "e3-tarea-1",
+      "title": "Resolver una tarea real con IA",
+      "kind": "text",
+      "steps": [
+        "Contá qué tarea era, qué le pediste a la IA y cómo salió."
+      ]
+    },
+    {
+      "key": "e3-tarea-2",
+      "title": "Resolver una segunda tarea real con IA",
+      "kind": "text",
+      "steps": [
+        "Contá qué tarea era, qué le pediste a la IA y cómo salió."
+      ]
+    }
   ]
 }

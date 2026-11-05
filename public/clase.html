@@ -5,23 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pantalla de clase</title>
   <style>
-    :root { --bg:#0b0c0b; --fg:#ffffff; --muted:#b8b6a8; --accent:#7fe3c0; --card:#181a18; }
+    :root { --bg:#0d0e11; --fg:#ffffff; --muted:#aab0bc; --accent:#7b95ff; --paper:#16181c; --line:#2c2f36; }
     * { box-sizing:border-box; }
-    body { margin:0; background:var(--bg); color:var(--fg); font:28px/1.4 system-ui, sans-serif; padding:32px 48px; }
-    h1 { font-size:44px; margin:0 0 16px; }
-    .bar { height:28px; background:#2a2c29; border-radius:99px; overflow:hidden; margin-bottom:8px; }
+    body { margin:0; background:var(--bg); color:var(--fg); font:28px/1.4 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; padding:36px 56px; }
+    .top { display:flex; align-items:center; gap:16px; border-bottom:2px solid var(--fg); padding-bottom:18px; margin-bottom:24px; }
+    .top i { width:22px; height:22px; background:var(--accent); display:inline-block; }
+    h1 { font:700 40px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing:.08em; text-transform:uppercase; margin:0; }
+    .bar { height:14px; background:var(--line); overflow:hidden; }
     .bar i { display:block; height:100%; background:var(--accent); transition:width .6s; }
-    .mod { margin:18px 0 28px; color:var(--muted); }
-    .item { background:var(--card); border-radius:14px; padding:18px 24px; margin:14px 0; border-left:8px solid var(--accent); animation:in .5s; }
-    .item small { color:var(--muted); font-size:22px; display:block; }
-    .item b { color:var(--accent); }
-    .item a { color:var(--fg); word-break:break-all; }
+    .mod { margin:18px 0 30px; color:var(--muted); font:22px/1.7 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+    .item { background:var(--paper); padding:18px 26px; margin:14px 0; border-left:8px solid var(--accent); animation:in .5s; }
+    .item small { color:var(--muted); font:20px ui-monospace, "Cascadia Mono", Consolas, monospace; text-transform:uppercase; letter-spacing:.06em; display:block; margin-bottom:4px; }
+    .item b { color:var(--accent); font-weight:700; }
+    .item a { color:var(--fg); word-break:break-all; text-decoration-color:var(--accent); text-underline-offset:5px; }
     .login { color:var(--muted); }
-    @keyframes in { from { opacity:0; transform:translateY(-12px); } to { opacity:1; transform:none; } }
+    @keyframes in { from { opacity:0; transform:translateY(-14px); } to { opacity:1; transform:none; } }
+    @media (prefers-reduced-motion: reduce) { .item { animation:none; } }
   </style>
 </head>
 <body>
-  <h1>Entregas del grupo</h1>
+  <div class="top"><i></i><h1>Entregas del grupo</h1></div>
   <div class="bar"><i id="total" style="width:0"></i></div>
   <div class="mod" id="mods"></div>
   <div id="feed"></div>
@@ -48,7 +51,7 @@
       document.getElementById("total").style.width = Math.round(100 * modules.reduce((a, m) => a + m.progress, 0) / (modules.length || 1)) + "%";
       document.getElementById("mods").replaceChildren(...modules.map((m) => {
         const d = document.createElement("div");
-        d.textContent = `${m.unlocked ? "●" : "🔒"} ${m.title}: ${Math.round(m.progress * 100)}%`;
+        d.textContent = `${m.unlocked ? "●" : "○"} ${m.title}: ${Math.round(m.progress * 100)}%`;
         return d;
       }));
     }

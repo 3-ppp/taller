@@ -18,6 +18,59 @@ const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL || "postgres://curso:curso@localhost:5432/curso",
 });
 
+// ---------- Claves de API (OpenRouter): se guardan cifradas ----------
+// KEYS_SECRET es obligatoria en producción. Con ella se cifran (AES-256-GCM) las claves en la base:
+// si alguien obtiene un backup de la base, no ve las claves sin este secreto.
+if (IS_PROD && !process.env.KEYS_SECRET) throw new Error("Falta la variable KEYS_SECRET");
+const KEYS_SECRET = process.env.KEYS_SECRET || "solo-para-desarrollo-local";
+const ENC_KEY = crypto.scryptSync(KEYS_SECRET, "curso-ai-api-keys", 32);
+function encryptKey(plain) {
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv("aes-256-gcm", ENC_KEY, iv);
+  const ct = Buffer.concat([c.update(plain, "utf8"), c.final()]);
+  return [iv, c.getAuthTag(), ct].map((b) => b.toString("base64")).join(".");
+}
+function decryptKey(stored) {
+  if (!stored) return null;
+  try {
+    const [iv, tag, ct] = stored.split(".").map((s) => Buffer.from(s, "base64"));
+    const d = crypto.createDecipheriv("aes-256-gcm", ENC_KEY, iv);
+    d.setAuthTag(tag);
+    return Buffer.concat([d.update(ct), d.final()]).toString("utf8");
+  } catch {
+    return null; // secreto distinto o dato corrupto
+  }
+}
+
+const INTAKE = JSON.parse(await fs.readFile(path.join(__dirname, "content", "intake.json"), "utf8"));
+
+// Valida las respuestas de la encuesta y devuelve solo las preguntas conocidas, ya normalizadas.
+function cleanIntake(raw) {
+  const out = {};
+  for (const q of INTAKE.questions) {
+    let v = raw?.[q.id];
+    if (q.type === "multi") {
+      v = Array.isArray(v) ? v.filter((x) => q.options.includes(x)) : [];
+      if (q.max) v = v.slice(0, q.max);
+      if (q.required && !v.length) throw new Error(`Falta responder: ${q.label}`);
+    } else if (q.type === "choice") {
+      if (v && !q.options.includes(v)) v = "";
+      if (q.required && !v) throw new Error(`Falta responder: ${q.label}`);
+    } else if (q.type === "scale") {
+      v = Number(v);
+      if (![1, 2, 3, 4].includes(v)) {
+        if (q.required) throw new Error(`Falta responder: ${q.label}`);
+        v = null;
+      }
+    } else {
+      v = String(v || "").trim().slice(0, 1500);
+      if (q.required && !v) throw new Error(`Falta responder: ${q.label}`);
+    }
+    out[q.id] = v;
+  }
+  return out;
+}
+
 // ---------- Base de datos ----------
 async function initDb() {
   for (let i = 0; i < 30; i++) {
@@ -39,6 +92,10 @@ async function initDb() {
       role text not null default 'student',
       created_at timestamptz not null default now()
     );
+    create table if not exists settings (key text primary key, value text not null);
+    insert into settings (key, value) values ('course_active', 'false') on conflict (key) do nothing;
+    alter table users add column if not exists api_key_enc text;
+    alter table users add column if not exists api_key_at timestamptz;
     create table if not exists sessions (
       token text primary key,
       user_id int not null references users(id) on delete cascade,
@@ -76,6 +133,9 @@ async function seedContent() {
   const dir = path.join(__dirname, "content", "modules");
   const files = (await fs.readdir(dir)).filter((f) => f.endsWith(".md")).sort();
   const tasks = JSON.parse(await fs.readFile(path.join(__dirname, "content", "tasks.json"), "utf8"));
+  // Borra las consignas que ya no están en tasks.json (sus entregas se borran en cascada)
+  const keys = Object.values(tasks).flat().map((t) => t.key);
+  await pool.query("delete from tasks where key <> all($1::text[])", [keys]);
   for (const [i, file] of files.entries()) {
     const slug = file.replace(/\.md$/, "");
     const md = await fs.readFile(path.join(dir, file), "utf8");
@@ -199,7 +259,37 @@ app.post("/api/logout", wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-app.get("/api/me", (req, res) => res.json({ user: req.user }));
+// ---------- Fases de la app ----------
+// Fase 1 ("registro"): solo registro y encuesta. Fase 2 ("curso activo"): todo lo demás.
+// Se cambia desde el panel del docente; el docente siempre ve todo para poder revisarlo.
+async function isCourseActive() {
+  const { rows } = await pool.query("select value from settings where key='course_active'");
+  return rows[0]?.value === "true";
+}
+const needCourse = wrap(async (req, res, next) => {
+  if (req.user?.role === "admin" || (await isCourseActive())) return next();
+  res.status(403).json({ error: "El curso todavía no está activo", phase: "registro" });
+});
+
+app.get("/api/me", wrap(async (req, res) => res.json({ user: req.user, courseActive: await isCourseActive() })));
+
+app.get("/api/admin/state", needAdmin, wrap(async (req, res) => res.json({ courseActive: await isCourseActive() })));
+app.put("/api/admin/state", needAdmin, wrap(async (req, res) => {
+  const active = req.body?.courseActive === true;
+  await pool.query("update settings set value=$1 where key='course_active'", [String(active)]);
+  res.json({ courseActive: active });
+}));
+
+// La encuesta de nivel está disponible en las dos fases
+app.get("/api/intake", needUser, wrap(async (req, res) => {
+  const { rows } = await pool.query(
+    `select t.key, t.title, t.kind, t.steps, s.content as submission
+     from tasks t left join submissions s on s.task_key=t.key and s.user_id=$1
+     where t.kind='form' order by t.module_slug, t.position limit 1`,
+    [req.user.id]
+  );
+  res.json({ task: rows[0] || null, intake: INTAKE });
+}));
 
 // --- Módulos y progreso
 // Un módulo se desbloquea si es el primero, si el docente lo abrió, o si suficientes
@@ -230,13 +320,29 @@ async function moduleOverview() {
   }));
 }
 
-app.get("/api/modules", needUser, wrap(async (req, res) => {
+// La guía de instalación se desbloquea al entregar la encuesta de nivel (el docente siempre la ve).
+async function guideUnlocked(user) {
+  if (user.role === "admin") return true;
+  const { rows } = await pool.query(
+    `select 1 from submissions s join tasks t on t.key=s.task_key where s.user_id=$1 and t.kind='form' limit 1`,
+    [user.id]
+  );
+  return rows.length > 0;
+}
+
+app.get("/api/modules", needUser, needCourse, wrap(async (req, res) => {
   const overview = await moduleOverview();
   const { rows: students } = await pool.query("select count(*)::int n from users where role='student'");
-  res.json({ modules: overview, students: students[0].n });
+  res.json({ modules: overview, students: students[0].n, guideUnlocked: await guideUnlocked(req.user) });
 }));
 
-app.get("/api/modules/:slug", needUser, wrap(async (req, res) => {
+app.get("/api/guide", needUser, needCourse, wrap(async (req, res) => {
+  if (!(await guideUnlocked(req.user))) return res.status(403).json({ error: "Completá la encuesta de nivel para ver la guía" });
+  const md = await fs.readFile(path.join(__dirname, "content", "guia-instalacion.md"), "utf8");
+  res.json({ html: marked.parse(md) });
+}));
+
+app.get("/api/modules/:slug", needUser, needCourse, wrap(async (req, res) => {
   const overview = (await moduleOverview()).find((m) => m.slug === req.params.slug);
   if (!overview) return res.status(404).json({ error: "No existe" });
   if (!overview.unlocked && req.user.role !== "admin") return res.status(403).json({ error: "Módulo bloqueado todavía" });
@@ -247,16 +353,28 @@ app.get("/api/modules/:slug", needUser, wrap(async (req, res) => {
      where t.module_slug=$1 order by t.position`,
     [req.params.slug, req.user.id]
   );
-  res.json({ title: rows[0].title, html: marked.parse(rows[0].body_md), tasks });
+  const intake = tasks.some((t) => t.kind === "form") ? INTAKE : undefined;
+  res.json({ title: rows[0].title, html: marked.parse(rows[0].body_md), tasks, intake });
 }));
 
 app.post("/api/tasks/:key/submit", needUser, wrap(async (req, res) => {
-  const content = String(req.body?.content || "").trim().slice(0, 4000);
-  if (!content) return res.status(400).json({ error: "Falta el contenido" });
   const { rows } = await pool.query("select key, kind, title, module_slug from tasks where key=$1", [req.params.key]);
   const task = rows[0];
   if (!task) return res.status(404).json({ error: "No existe la consigna" });
-  if (task.kind === "link" && !/^https?:\/\/\S+$/i.test(content))
+  if (task.kind !== "form" && req.user.role !== "admin" && !(await isCourseActive()))
+    return res.status(403).json({ error: "El curso todavía no está activo" });
+  let content;
+  if (task.kind === "form") {
+    try {
+      content = JSON.stringify(cleanIntake(req.body?.answers));
+    } catch (e) {
+      return res.status(400).json({ error: e.message });
+    }
+  } else {
+    content = String(req.body?.content || "").trim().slice(0, 4000);
+    if (!content) return res.status(400).json({ error: "Falta el contenido" });
+  }
+  if (task.kind === "link"&& !/^https?:\/\/\S+$/i.test(content))
     return res.status(400).json({ error: "Pegá un link que empiece con http:// o https://" });
   const mod = (await moduleOverview()).find((m) => m.slug === task.module_slug);
   if (!mod.unlocked && req.user.role !== "admin") return res.status(403).json({ error: "Módulo bloqueado" });
@@ -265,7 +383,8 @@ app.post("/api/tasks/:key/submit", needUser, wrap(async (req, res) => {
      on conflict (user_id, task_key) do update set content=$3, created_at=now()`,
     [req.user.id, task.key, content]
   );
-  broadcast({ name: req.user.name, task: task.title, kind: task.kind, content, at: new Date().toISOString() });
+  // Las respuestas de la encuesta son privadas: no van a la pantalla de clase
+  if (task.kind !== "form") broadcast({ name: req.user.name, task: task.title, kind: task.kind, content, at: new Date().toISOString() });
   res.json({ ok: true });
 }));
 
@@ -274,6 +393,57 @@ app.post("/api/admin/modules/:slug/open", needAdmin, wrap(async (req, res) => {
   const open = req.body?.open !== false;
   await pool.query("update modules set forced_open=$2 where slug=$1", [req.params.slug, open]);
   res.json({ ok: true });
+}));
+
+// --- Perfil: cada persona ve solo su propia clave
+app.get("/api/profile", needUser, wrap(async (req, res) => {
+  const { rows } = await pool.query("select name, email, api_key_enc, api_key_at from users where id=$1", [req.user.id]);
+  res.set("Cache-Control", "no-store");
+  // Mientras el curso no está activo, la clave no se muestra aunque ya esté asignada
+  const visible = req.user.role === "admin" || (await isCourseActive());
+  res.json({
+    name: rows[0].name, email: rows[0].email, courseActive: visible,
+    apiKey: visible ? decryptKey(rows[0].api_key_enc) : null, apiKeyAt: visible ? rows[0].api_key_at : null,
+  });
+}));
+
+// --- Panel del docente: todas las personas registradas y su clave asignada
+app.get("/api/admin/users", needAdmin, wrap(async (req, res) => {
+  const { rows } = await pool.query(
+    `select u.id, u.name, u.email, u.role, u.created_at, u.api_key_enc, u.api_key_at,
+       exists(select 1 from submissions s join tasks t on t.key=s.task_key where s.user_id=u.id and t.kind='form') as intake_done
+     from users u order by (u.role='admin') desc, u.created_at`
+  );
+  res.set("Cache-Control", "no-store");
+  res.json({ users: rows.map((r) => ({
+    id: r.id, name: r.name, email: r.email, role: r.role, createdAt: r.created_at,
+    intakeDone: r.intake_done, apiKey: decryptKey(r.api_key_enc), apiKeyAt: r.api_key_at,
+  })) });
+}));
+
+app.put("/api/admin/users/:id/key", needAdmin, wrap(async (req, res) => {
+  const key = String(req.body?.key ?? "").trim();
+  if (key && (key.length > 300 || /\s/.test(key))) return res.status(400).json({ error: "La clave no puede tener espacios" });
+  const { rowCount } = await pool.query(
+    "update users set api_key_enc=$2, api_key_at=case when $2::text is null then null else now() end where id=$1",
+    [req.params.id, key ? encryptKey(key) : null]
+  );
+  if (!rowCount) return res.status(404).json({ error: "No existe el usuario" });
+  res.json({ ok: true });
+}));
+
+// Respuestas de la encuesta de nivel (solo docente)
+app.get("/api/admin/intake", needAdmin, wrap(async (req, res) => {
+  const { rows } = await pool.query(
+    `select u.name, u.email, s.content, s.created_at as at
+     from users u left join submissions s on s.user_id=u.id
+       and s.task_key in (select key from tasks where kind='form')
+     where u.role='student' order by u.name`
+  );
+  res.json({
+    questions: INTAKE.questions,
+    students: rows.map((r) => ({ name: r.name, email: r.email, at: r.at, answers: r.content ? JSON.parse(r.content) : null })),
+  });
 }));
 
 // --- Pantalla de clase (solo docente): entregas recientes + eventos en vivo
@@ -286,7 +456,7 @@ app.get("/api/class/recent", needAdmin, wrap(async (req, res) => {
   const { rows } = await pool.query(
     `select u.name, t.title as task, t.kind, s.content, s.created_at as at
      from submissions s join users u on u.id=s.user_id join tasks t on t.key=s.task_key
-     where u.role='student' order by s.created_at desc limit 20`
+     where u.role='student' and t.kind <> 'form' order by s.created_at desc limit 20`
   );
   res.json({ submissions: rows.reverse(), modules: await moduleOverview() });
 }));

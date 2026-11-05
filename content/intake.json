@@ -1,0 +1,23 @@
+{
+  "intro": "Esta encuesta es para adaptar el curso a ustedes. No es un examen: no hay respuestas buenas o malas. Contestá con sinceridad, incluso si la respuesta es \"nunca lo hice\".",
+  "scaleLegend": "1 = nunca lo hice · 2 = lo vi o lo probé una vez · 3 = lo hago con ayuda · 4 = lo hago solo",
+  "questions": [
+    { "id": "so", "group": "Tu computadora", "type": "choice", "required": true, "label": "¿Qué sistema operativo tiene la computadora que vas a traer?", "options": ["Windows 10", "Windows 11", "macOS", "Linux", "No sé"] },
+    { "id": "equipo", "group": "Tu computadora", "type": "choice", "required": true, "label": "¿Tu computadora es tuya o de tu trabajo?", "options": ["Mía", "De mi trabajo (puede tener restricciones para instalar programas)", "Compartida"] },
+    { "id": "libertad", "group": "Tu computadora", "type": "choice", "required": true, "label": "¿Con cuánta libertad podés instalar programas en ella?", "options": ["Total", "Con alguna restricción", "Casi ninguna", "No sé"] },
+
+    { "id": "exp_terminal", "group": "Experiencia previa", "type": "scale", "required": true, "label": "Usar una terminal o consola (escribir comandos)" },
+    { "id": "exp_git", "group": "Experiencia previa", "type": "scale", "required": true, "label": "Usar Git o GitHub" },
+    { "id": "exp_codigo", "group": "Experiencia previa", "type": "scale", "required": true, "label": "Escribir o modificar código (de cualquier lenguaje)" },
+    { "id": "exp_datos", "group": "Experiencia previa", "type": "scale", "required": true, "label": "Trabajar con bases de datos o planillas con fórmulas avanzadas" },
+    { "id": "exp_ia", "group": "Experiencia previa", "type": "scale", "required": true, "label": "Usar herramientas de IA conversacional (ChatGPT, Claude, Gemini u otras)" },
+    { "id": "exp_ia_codigo", "group": "Experiencia previa", "type": "scale", "required": true, "label": "Pedirle a una IA que escriba o arregle código" },
+
+    { "id": "objetivo", "group": "Expectativas", "type": "multi", "required": true, "max": 2, "label": "¿Qué querés lograr con el curso? (hasta dos)", "options": ["Publicar una app o web propia", "Entender cómo funciona internet y el software", "Automatizar tareas de mi trabajo", "Usar IA con más criterio en el día a día", "Ver si me conviene dedicarme a esto", "Otro"] },
+    { "id": "tarea", "group": "Expectativas", "type": "textarea", "required": true, "label": "Describí una tarea de tu trabajo o vida diaria que te gustaría resolver mejor con IA" },
+    { "id": "idea_app", "group": "Expectativas", "type": "text", "required": false, "label": "Si tuvieras que hacer una app propia, ¿qué guardaría? (gastos, lecturas, turnos, inventario, otra idea)" },
+
+    { "id": "instalacion", "group": "Logística", "type": "choice", "required": true, "label": "¿Podés hacer los pasos de la guía de instalación antes del primer encuentro?", "options": ["Sí", "Quiero que me ayuden", "No sé si podré"] },
+    { "id": "comodidad", "group": "Logística", "type": "textarea", "required": false, "label": "¿Hay algo que debamos saber para que el curso te resulte cómodo? (accesibilidad, horarios, dudas)" }
+  ]
+}

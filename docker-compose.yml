@@ -6,6 +6,7 @@ x-app-env: &appenv
   ADMIN_EMAIL: ${ADMIN_EMAIL}
   INVITE_CODE: ${INVITE_CODE}
   UNLOCK_THRESHOLD: ${UNLOCK_THRESHOLD:-4}
+  KEYS_SECRET: ${KEYS_SECRET}
 
 services:
   caddy:
