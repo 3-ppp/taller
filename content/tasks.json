@@ -1,5 +1,5 @@
 {
-  "01-mapa-del-territorio": [
+  "01-que-es-esto-de-la-ia": [
     {
       "key": "e1-encuesta",
       "title": "Completar la encuesta de nivel",
@@ -11,80 +11,48 @@
       ]
     },
     {
-      "key": "e1-github-agente",
-      "title": "Crear cuenta de GitHub e instalar el agente",
-      "kind": "link",
-      "steps": [
-        "Creá una cuenta en github.com.",
-        "Instalá OpenCode siguiendo la guía de tu sistema operativo.",
-        "Pegá el link a tu perfil de GitHub."
-      ]
-    },
-    {
-      "key": "e1-pagina-personal",
-      "title": "Publicar tu página personal con el agente",
-      "kind": "link",
-      "steps": [
-        "Pedile al agente una página personal.",
-        "Subila a un repositorio de GitHub.",
-        "Publicala en Vercel.",
-        "Pegá el link público."
-      ]
-    }
-  ],
-  "02-los-datos": [
-    {
-      "key": "e2-idea",
-      "title": "Elegir la idea de tu app",
+      "key": "e1-equivocar",
+      "title": "Hacé que se equivoque",
       "kind": "text",
       "steps": [
-        "Elegí una idea (gastos, lecturas, turnos, inventario).",
-        "Escribí en 2 líneas qué guarda tu app."
+        "Abrí el chat que uses (ChatGPT, Claude o Gemini).",
+        "Buscá una pregunta donde invente algo o falle: un dato muy específico, una cuenta larga, algo de tu barrio, un libro o una persona poco conocida.",
+        "Contá qué le preguntaste y qué pasó. ¿Cómo te diste cuenta de que se equivocó?"
       ]
     },
     {
-      "key": "e2-tablas",
-      "title": "Diseñar las tablas",
+      "key": "e1-antes-despues",
+      "title": "Antes y después",
       "kind": "text",
       "steps": [
-        "Listá las tablas y sus columnas.",
-        "Indicá cómo se relacionan."
+        "Elegí un pedido tuyo real (un mail, un resumen, una receta, una explicación).",
+        "Hacelo una primera vez como lo pedirías normalmente.",
+        "Mejoralo agregando contexto: quién sos, para qué lo necesitás, qué tono querés, un ejemplo.",
+        "Pegá las dos versiones del pedido y contá qué cambió en la respuesta."
       ]
     },
     {
-      "key": "e2-primera-version",
-      "title": "Primera versión conectada a la base de datos",
-      "kind": "link",
+      "key": "e1-pagina",
+      "title": "Creá tu página web",
+      "kind": "site",
       "steps": [
-        "Pedile al agente la primera versión con Supabase.",
-        "Pegá el link y una pregunta que te haya surgido."
-      ]
-    }
-  ],
-  "03-publicar-y-usar-ia": [
-    {
-      "key": "e3-publicar",
-      "title": "Publicar tu web app en Vercel",
-      "kind": "link",
-      "steps": [
-        "Desplegá tu app.",
-        "Pegá el link público."
+        "Abrí el chat que uses (ChatGPT, Claude o Gemini), en el navegador o en el celular.",
+        "Elegí un tema propio: tu perfil, un emprendimiento, un hobby, un menú, una invitación, lo que se te ocurra.",
+        "Pedile algo así: \"Haceme una página web simple sobre [tu tema]. Dámela completa en un solo archivo index.html, con el estilo y el código adentro. Que se vea prolija y bien en el celular.\"",
+        "Alcanza con un solo archivo llamado index.html. Si el chat te lo da separado en varios bloques (index.html, style.css, script.js), pedile \"dámelo todo junto en un solo index.html\", o guardá cada bloque como un archivo aparte.",
+        "Para guardarlo: copiá el bloque de código (hay un botón \"Copiar\" arriba del bloque). Abrí el Bloc de notas (Windows) o TextEdit (Mac; en el menú Formato elegí \"Convertir en texto plano\") y pegalo.",
+        "Elegí Archivo, Guardar como, y escribí el nombre exacto: index.html (y style.css o script.js si tenés más archivos). En Windows, en \"Tipo\" elegí \"Todos los archivos\", para que no quede como index.html.txt.",
+        "Hacé doble clic en index.html para verlo en tu navegador. Si querés cambios, pedíselos al chat y guardá de nuevo.",
+        "Subí los archivos acá abajo: hasta 6 archivos .html, .css o .js, de hasta 300 KB cada uno. Podés volver a subir cuando quieras: reemplaza tu página anterior."
       ]
     },
     {
-      "key": "e3-tarea-1",
-      "title": "Resolver una tarea real con IA",
+      "key": "e1-idea",
+      "title": "Mi idea",
       "kind": "text",
       "steps": [
-        "Contá qué tarea era, qué le pediste a la IA y cómo salió."
-      ]
-    },
-    {
-      "key": "e3-tarea-2",
-      "title": "Resolver una segunda tarea real con IA",
-      "kind": "text",
-      "steps": [
-        "Contá qué tarea era, qué le pediste a la IA y cómo salió."
+        "Pensá en una cosa de tu trabajo o de tu vida que un programa podría resolver (llevar un registro, avisar algo, ordenar información).",
+        "Escribila en pocas líneas: qué datos manejaría y qué vería la persona que lo use."
       ]
     }
   ]

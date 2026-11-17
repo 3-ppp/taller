@@ -101,7 +101,7 @@ fieldset.q legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
 dt { font-weight: 600; margin-top: 12px; }
 dd { margin: 2px 0 0; color: var(--muted); }
 
-/* Contenido de módulos y guía */
+/* Contenido de los módulos */
 .prose h1 { font-size: 1.9rem; }
 .prose h2 { margin-top: 40px; }
 .prose p, .prose li { max-width: 68ch; }
@@ -124,3 +124,10 @@ dd { margin: 2px 0 0; color: var(--muted); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 .card.locked { border-style: dashed; background: transparent; color: var(--muted); }
+
+/* Showcase y páginas de estudiantes (siempre en iframe aislado) */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.grid .card { margin: 0; }
+.preview { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--line); background: #fff; margin-bottom: 12px; }
+.preview iframe { position: absolute; top: 0; left: 0; width: 300%; height: 300%; border: 0; background: #fff; transform: scale(.3334); transform-origin: 0 0; pointer-events: none; }
+input[type=file] { padding: 8px; }

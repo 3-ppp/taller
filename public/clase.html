@@ -19,15 +19,36 @@
     .item b { color:var(--accent); font-weight:700; }
     .item a { color:var(--fg); word-break:break-all; text-decoration-color:var(--accent); text-underline-offset:5px; }
     .login { color:var(--muted); }
+    .tabs { margin-left:auto; display:flex; gap:12px; }
+    .tabs button { font:600 22px ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing:.06em; text-transform:uppercase; background:transparent; color:var(--muted); border:2px solid var(--line); padding:8px 20px; cursor:pointer; border-radius:0; }
+    .tabs button[aria-pressed="true"] { color:var(--fg); border-color:var(--accent); background:var(--paper); }
+    .tabs button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+    .showgrid { display:grid; grid-template-columns:repeat(2, 1fr); gap:28px; }
+    .tile { background:var(--paper); border-top:6px solid var(--accent); padding:18px; }
+    .tile .preview { position:relative; aspect-ratio:16 / 10; overflow:hidden; background:#fff; border:1px solid var(--line); }
+    .tile iframe { position:absolute; top:0; left:0; width:200%; height:200%; border:0; background:#fff; transform:scale(.5); transform-origin:0 0; pointer-events:none; }
+    .tile .who { display:flex; justify-content:space-between; align-items:baseline; gap:16px; margin-top:14px; font-size:34px; font-weight:700; }
+    .tile .who a { font:600 22px ui-monospace, "Cascadia Mono", Consolas, monospace; font-weight:600; color:var(--accent); }
+    .empty { color:var(--muted); font-size:32px; padding:40px 0; }
+    [hidden] { display:none !important; }
+    @media (max-width: 900px) { .showgrid { grid-template-columns:1fr; } body { padding:20px; } }
     @keyframes in { from { opacity:0; transform:translateY(-14px); } to { opacity:1; transform:none; } }
     @media (prefers-reduced-motion: reduce) { .item { animation:none; } }
   </style>
 </head>
 <body>
-  <div class="top"><i></i><h1>Entregas del grupo</h1></div>
-  <div class="bar"><i id="total" style="width:0"></i></div>
-  <div class="mod" id="mods"></div>
-  <div id="feed"></div>
+  <div class="top"><i></i><h1 id="titulo">Entregas del grupo</h1>
+    <div class="tabs">
+      <button type="button" id="tab-feed" aria-pressed="true">Entregas</button>
+      <button type="button" id="tab-show" aria-pressed="false">Showcase</button>
+    </div>
+  </div>
+  <div id="feedView">
+    <div class="bar"><i id="total" style="width:0"></i></div>
+    <div class="mod" id="mods"></div>
+    <div id="feed"></div>
+  </div>
+  <div id="showView" hidden></div>
   <script>
     const feed = document.getElementById("feed");
     function add(s, animate = true) {
@@ -43,6 +64,11 @@
         const a = document.createElement("a");
         a.href = s.content; a.target = "_blank"; a.rel = "noopener"; a.textContent = s.content;
         body.append(b, ": ", a);
+      } else if (s.kind === "site" && /^\/sitios\/[0-9a-f]{32}\/$/.test(s.content)) {
+        // el sitio es de un estudiante: se abre en pestaña nueva, donde la respuesta lleva CSP sandbox
+        const a = document.createElement("a");
+        a.href = s.content; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "ver su página";
+        body.append(b, " publicó su página: ", a);
       } else body.append(b, ": ", s.content);
       item.append(who, body);
       feed.prepend(item);
@@ -55,6 +81,57 @@
         return d;
       }));
     }
+    // Showcase en grande. Los sitios son contenido NO confiable: iframe con sandbox SIN allow-same-origin.
+    const showView = document.getElementById("showView");
+    async function loadShowcase() {
+      const r = await fetch("/api/showcase");
+      if (!r.ok) return;
+      const { sites } = await r.json();
+      if (!sites.length) {
+        const p = document.createElement("p");
+        p.className = "empty";
+        p.textContent = "Todavía no hay páginas publicadas.";
+        showView.replaceChildren(p);
+        return;
+      }
+      const grid = document.createElement("div");
+      grid.className = "showgrid";
+      for (const s of sites) {
+        const tile = document.createElement("div");
+        tile.className = "tile";
+        const prev = document.createElement("div");
+        prev.className = "preview";
+        const f = document.createElement("iframe");
+        f.setAttribute("sandbox", "allow-scripts allow-forms");
+        f.setAttribute("referrerpolicy", "no-referrer");
+        f.setAttribute("loading", "lazy");
+        f.title = "Página de " + s.name;
+        f.src = s.url + "?v=" + encodeURIComponent(s.updatedAt);
+        prev.append(f);
+        const who = document.createElement("div");
+        who.className = "who";
+        const n = document.createElement("span");
+        n.textContent = s.name;
+        const a = document.createElement("a");
+        a.href = s.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "Abrir";
+        who.append(n, a);
+        tile.append(prev, who);
+        grid.append(tile);
+      }
+      showView.replaceChildren(grid);
+    }
+    function setView(name) {
+      const show = name === "show";
+      document.getElementById("feedView").hidden = show;
+      showView.hidden = !show;
+      document.getElementById("tab-feed").setAttribute("aria-pressed", String(!show));
+      document.getElementById("tab-show").setAttribute("aria-pressed", String(show));
+      document.getElementById("titulo").textContent = show ? "Showcase" : "Entregas del grupo";
+      if (show) loadShowcase();
+      history.replaceState(null, "", show ? "#showcase" : "#");
+    }
+    document.getElementById("tab-feed").onclick = () => setView("feed");
+    document.getElementById("tab-show").onclick = () => setView("show");
     async function start() {
       const res = await fetch("/api/class/recent");
       if (!res.ok) { document.body.innerHTML = '<p class="login">Iniciá sesión como docente en la app y volvé a abrir esta pantalla.</p>'; return; }
@@ -62,12 +139,14 @@
       loadStats(data.modules);
       data.submissions.forEach((s) => add(s, false));
       new EventSource("/api/class/stream").onmessage = async (e) => {
-        add(JSON.parse(e.data));
+        const ev = JSON.parse(e.data);
+        add(ev);
+        if (ev.kind === "site" && !showView.hidden) loadShowcase();
         const r = await fetch("/api/class/recent");
         if (r.ok) loadStats((await r.json()).modules);
       };
     }
-    start();
+    start().then(() => { if (location.hash === "#showcase") setView("show"); });
   </script>
 </body>
 </html>

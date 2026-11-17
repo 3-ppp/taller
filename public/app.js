@@ -37,7 +37,8 @@ function renderNav() {
   $nav.replaceChildren();
   if (!me) return;
   $nav.append(h("a", { href: "#/perfil" }, "" + me.name));
-  if (me.role === "admin") $nav.append(h("a", { href: "#/panel" }, "Panel"), h("a", { href: "#/encuesta" }, "Encuesta"), h("a", { href: "/clase.html", target: "_blank" }, "Pantalla de clase"));
+  if (me.role === "admin" || courseActive) $nav.append(h("a", { href: "#/showcase" }, "Showcase"));
+  if (me.role === "admin") $nav.append(h("a", { href: "#/panel" }, "Panel"), h("a", { href: "#/encuesta" }, "Encuesta"), h("a", { href: "/presentacion", target: "_blank" }, "Slides"), h("a", { href: "/clase.html", target: "_blank" }, "Pantalla de clase"));
   $nav.append(h("button", { class: "ghost", onclick: async () => { await api("/api/logout", {}); me = null; route(); } }, "Salir"));
 }
 
@@ -82,21 +83,18 @@ async function registroView() {
     h("h1", {}, "¡Bienvenido/a, " + me.name + "!"),
     h("div", { class: "card" },
       h("strong", {}, done ? "✓ Ya completaste la encuesta. ¡Gracias!" : "Tu primer paso: completar la encuesta de nivel"),
-      h("p", { class: "muted" }, "Estamos preparando el curso. Cuando esté todo listo, vas a ver acá los módulos, la guía de instalación y tu clave de acceso a modelos de IA. Mientras tanto, tus respuestas nos ayudan a adaptar el curso a vos.")),
+      h("p", { class: "muted" }, "Estamos preparando la clase. Cuando esté todo listo, vas a ver acá el material y las consignas. Mientras tanto, tus respuestas nos ayudan a adaptarla a vos.")),
     task ? intakeCard(task, intake, registroView) : []
   );
 }
 
 async function homeView() {
   if (me.role !== "admin" && !courseActive) return registroView();
-  const { modules, students, guideUnlocked } = await api("/api/modules");
+  const { modules, students } = await api("/api/modules");
   const total = modules.reduce((a, m) => a + m.progress, 0) / (modules.length || 1);
   show(
     h("h1", {}, "Hola, " + me.name),
-    !courseActive ? h("a", { class: "card module warn", href: "#/panel" }, h("strong", {}, "Fase 1: solo registro y encuesta"), h("div", { class: "muted" }, "Los estudiantes todavía no ven módulos, guía ni claves. Lo que ves acá es la vista completa. Activá el curso desde el Panel.")) : [],
-    guideUnlocked
-      ? h("a", { class: "card module", href: "#/guia" }, h("strong", {}, "Guía de instalación"), h("div", { class: "muted" }, "Dejá tu computadora lista antes del primer encuentro"))
-      : h("div", { class: "card locked" }, "La guía de instalación se desbloquea al completar la encuesta de nivel (primera consigna del encuentro 1)."),
+    !courseActive ? h("a", { class: "card module warn", href: "#/panel" }, h("strong", {}, "Fase 1: solo registro y encuesta"), h("div", { class: "muted" }, "Los estudiantes todavía no ven el material ni las consignas. Lo que ves acá es la vista completa. Activá el curso desde el Panel.")) : [],
     h("div", { class: "card" },
       h("div", { class: "row between" }, h("strong", {}, "Progreso del grupo"), h("span", { class: "muted" }, students + " estudiantes")),
       bar(total)),
@@ -126,7 +124,7 @@ async function moduleView(slug) {
     h("a", { href: "#/" }, "← Volver"),
     prose,
     h("h2", {}, "Consignas"),
-    data.tasks.map((t) => (t.kind === "form" ? intakeCard(t, data.intake) : taskCard(t)))
+    data.tasks.map((t) => (t.kind === "form" ? intakeCard(t, data.intake) : t.kind === "site" ? siteCard(t) : taskCard(t)))
   );
 }
 
@@ -162,9 +160,7 @@ function intakeCard(t, intake, onSaved) {
     }
     form.append(field);
   }
-  const guideLink = h("a", { href: "#/guia", class: "done" }, "Ver la guía de instalación →");
-  guideLink.hidden = !t.submission || !courseActive;
-  form.append(err, h("div", { class: "row" }, h("button", { type: "submit" }, t.submission ? "Actualizar" : "Entregar"), status, guideLink));
+  form.append(err, h("div", { class: "row" }, h("button", { type: "submit" }, t.submission ? "Actualizar" : "Entregar"), status));
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const answers = {};
@@ -178,14 +174,13 @@ function intakeCard(t, intake, onSaved) {
       await api(`/api/tasks/${t.key}/submit`, { answers });
       err.textContent = "";
       status.textContent = "✓ Entregada";
-      guideLink.hidden = !courseActive;
       if (onSaved) onSaved();
     } catch (ex) { err.textContent = ex.message; }
   });
   return h("div", { class: "card" }, h("strong", {}, t.title), h("ol", { class: "steps" }, t.steps.map((s) => h("li", {}, s))), form);
 }
 
-// Resumen para decidir si la guía de instalación necesita cambios: cuántos respondieron cada opción
+// Resumen para el docente: cuántos respondieron cada opción (solo cuenta las preguntas actuales; las claves viejas se ignoran)
 function intakeSummary(questions, students) {
   const done = students.filter((s) => s.answers);
   if (!done.length) return [];
@@ -241,6 +236,79 @@ function taskCard(t) {
   return h("div", { class: "card" }, h("strong", {}, t.title), h("ol", { class: "steps" }, t.steps.map((s) => h("li", {}, s))), form);
 }
 
+// Sitios de estudiantes: contenido NO confiable. Siempre en un iframe con sandbox SIN allow-same-origin
+// (origen opaco): su script no puede leer cookies ni llamar a la API de esta app como si fuera quien la mira.
+function siteFrame(url, title) {
+  return h("iframe", { src: url, title, sandbox: "allow-scripts allow-forms", loading: "lazy", referrerpolicy: "no-referrer" });
+}
+// Vista previa reducida (se renderiza grande y se achica con CSS), no interactiva
+const sitePreview = (url, title) => h("div", { class: "preview" }, siteFrame(url, title));
+const openLink = (url, label = "Abrir") => h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, label);
+
+const SITE_LIMITS = { files: 6, file: 300 * 1024, ext: [".html", ".css", ".js"] };
+
+// Consigna tipo página web: el estudiante sube sus archivos .html/.css/.js y la app los publica
+function siteCard(t) {
+  const err = h("p", { class: "error" });
+  const status = h("span", { class: "done" }, t.submission ? "✓ Publicada" : "");
+  const current = h("div", {});
+  const showCurrent = (url) => {
+    current.replaceChildren(
+      h("p", { class: "muted" }, "Tu página publicada:"),
+      sitePreview(url, "Vista previa de tu página"),
+      h("p", {}, openLink(url, "Abrir mi página en una pestaña nueva"))
+    );
+  };
+  if (t.submission) showCurrent(t.submission);
+  const input = h("input", { type: "file", multiple: "", accept: ".html,.css,.js", required: true, id: "site-files-" + t.key });
+  const button = h("button", { type: "submit" }, t.submission ? "Volver a subir" : "Subir mi página");
+  const form = h("form", {},
+    h("label", { for: "site-files-" + t.key }, "Tus archivos (.html, .css, .js)"),
+    input,
+    h("p", { class: "muted" }, "Hasta 6 archivos, de hasta 300 KB cada uno. Elegilos todos juntos. Si volvés a subir, se reemplaza tu página anterior."),
+    err, h("div", { class: "row" }, button, status));
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    err.textContent = "";
+    status.textContent = "";
+    const picked = [...input.files];
+    if (!picked.length) { err.textContent = "Elegí al menos un archivo para subir"; return; }
+    if (picked.length > SITE_LIMITS.files) { err.textContent = `Elegiste demasiados archivos: el máximo es ${SITE_LIMITS.files}`; return; }
+    for (const f of picked) {
+      const ext = f.name.slice(f.name.lastIndexOf(".")).toLowerCase();
+      if (!SITE_LIMITS.ext.includes(ext)) { err.textContent = `"${f.name}" no se puede subir: solo se aceptan archivos .html, .css y .js`; return; }
+      if (f.size > SITE_LIMITS.file) { err.textContent = `"${f.name}" es muy grande (${Math.ceil(f.size / 1024)} KB): el máximo es 300 KB por archivo`; return; }
+    }
+    button.disabled = true;
+    try {
+      const files = await Promise.all(picked.map(async (f) => ({ name: f.name, content: await f.text() })));
+      const r = await api(`/api/tasks/${t.key}/site`, { files });
+      status.textContent = "✓ Publicada";
+      button.textContent = "Volver a subir";
+      showCurrent(r.url + "?v=" + Date.now());
+      input.value = "";
+    } catch (ex) { err.textContent = ex.message; }
+    button.disabled = false;
+  });
+  return h("div", { class: "card" }, h("strong", {}, t.title), h("ol", { class: "steps" }, t.steps.map((s) => h("li", {}, s))), current, form);
+}
+
+// Showcase: una tarjeta por página publicada
+async function showcaseView() {
+  const { sites } = await api("/api/showcase");
+  show(
+    h("a", { href: "#/" }, "← Volver"),
+    h("h1", {}, "Showcase"),
+    h("p", { class: "muted" }, "Las páginas web que hizo el grupo. Cada una se muestra aislada: no puede tocar tu cuenta."),
+    sites.length
+      ? h("div", { class: "grid" }, sites.map((s) => h("div", { class: "card tile" },
+          sitePreview(s.url, "Página de " + s.name),
+          h("div", { class: "row between" }, h("strong", {}, s.name), openLink(s.url)))))
+      : h("div", { class: "card" }, h("strong", {}, "Todavía no hay páginas publicadas"),
+          h("p", { class: "muted" }, "Cuando alguien suba la suya en la consigna \"Creá tu página web\", aparece acá."))
+  );
+}
+
 // Campo de clave: oculta por defecto, con botones para mostrar y copiar
 function secretField(value) {
   const input = h("input", { type: "password", value: value || "", readonly: "", autocomplete: "off", spellcheck: "false" });
@@ -263,18 +331,12 @@ async function profileView() {
     h("a", { href: "#/" }, "← Volver"),
     h("h1", {}, "Mi perfil"),
     h("div", { class: "card" }, h("strong", {}, p.name), h("div", { class: "muted" }, p.email)),
-    h("div", { class: "card" },
+    // Solo si el docente asignó una clave y es visible (curso activo); si no, no se muestra nada de claves
+    p.apiKey ? h("div", { class: "card" },
       h("strong", {}, "Mi clave de acceso a modelos de IA"),
-      p.apiKey
-        ? [
-            h("p", { class: "muted" }, "Es como una contraseña con saldo. No la compartas, no la pegues en chats ni la subas a GitHub."),
-            secretField(p.apiKey),
-            h("p", {}, "Para usarla: abrí OpenCode, escribí ", h("code", {}, "/connect"), ", elegí ", h("strong", {}, "OpenRouter"), " y pegá la clave. Los pasos completos están en la ", h("a", { href: "#/guia" }, "guía de instalación"), "."),
-          ]
-        : h("p", { class: "muted" }, p.courseActive
-          ? "Todavía no tenés una clave asignada. El docente te la va a dar antes del primer encuentro y va a aparecer acá."
-          : "Tu clave va a aparecer acá cuando se active el curso. Te avisamos.")
-    )
+      h("p", { class: "muted" }, "Es como una contraseña con saldo. No la compartas ni la pegues en chats."),
+      secretField(p.apiKey)
+    ) : []
   );
 }
 
@@ -313,8 +375,8 @@ async function adminPanelView() {
   const phaseBtn = h("button", { type: "button", onclick: async () => {
     const next = !courseActive;
     const ask = next
-      ? `¿Activar el curso? Los ${students.length} estudiantes van a ver los módulos, la guía de instalación y su clave (si ya se la asignaste).`
-      : "¿Volver a la fase 1? Los estudiantes van a ver solo la encuesta; los módulos, la guía y las claves se ocultan. No se borra nada.";
+      ? `¿Activar el curso? Los ${students.length} estudiantes van a ver el material, las consignas, el Showcase y su clave (si ya se la asignaste).`
+      : "¿Volver a la fase 1? Los estudiantes van a ver solo la encuesta; el material, el Showcase y las claves se ocultan. No se borra nada.";
     if (!confirm(ask)) return;
     try {
       courseActive = (await api("/api/admin/state", { courseActive: next }, "PUT")).courseActive;
@@ -327,11 +389,11 @@ async function adminPanelView() {
       h("div", {},
         h("strong", {}, courseActive ? "Fase 2: curso activo" : "Fase 1: registro y encuesta"),
         h("div", { class: "muted" }, courseActive
-          ? "Los estudiantes ven módulos, guía de instalación y su clave."
+          ? "Los estudiantes ven el material, las consignas, el Showcase y su clave."
           : "Los estudiantes solo pueden registrarse y completar la encuesta. Vos ves todo.")),
       phaseBtn),
     h("p", { class: "muted" }, `${students.length} estudiantes · ${surveyDone} con encuesta · ${withKey} con clave asignada. `,
-      h("a", { href: "#/guia" }, "Revisar la guía"), " · ", h("a", { href: "#/encuesta" }, "Ver el resumen de la encuesta")),
+      h("a", { href: "#/encuesta" }, "Ver el resumen de la encuesta"), " · ", h("a", { href: "#/showcase" }, "Ver el Showcase")),
     phaseNote);
 
   show(
@@ -344,13 +406,6 @@ async function adminPanelView() {
   );
 }
 
-async function guideView() {
-  const { html } = await api("/api/guide");
-  const prose = h("div", { class: "prose" });
-  prose.innerHTML = html; // contenido del docente (archivo .md del repositorio)
-  show(h("a", { href: "#/" }, "← Volver"), prose);
-}
-
 async function route() {
   renderNav();
   if (!me) return authView();
@@ -358,7 +413,7 @@ async function route() {
     const m = location.hash.match(/^#\/m\/([\w-]+)/);
     if (me.role !== "admin" && !courseActive && location.hash !== "#/perfil") await registroView();
     else if (m) await moduleView(m[1]);
-    else if (location.hash === "#/guia") await guideView();
+    else if (location.hash === "#/showcase") await showcaseView();
     else if (location.hash === "#/perfil") await profileView();
     else if (location.hash === "#/panel" && me.role === "admin") await adminPanelView();
     else if (location.hash === "#/encuesta" && me.role === "admin") await intakeAdminView();

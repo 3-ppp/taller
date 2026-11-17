@@ -1,3 +1,6 @@
+// App del curso de IA (una clase introductoria, sin instalar nada): registro/login, encuesta de nivel,
+// consignas con entregas, pantalla de clase en vivo y publicación de páginas web de los estudiantes
+// (que se sirven aisladas en /sitios/<slug>/ y se muestran en el Showcase).
 import express from "express";
 import pg from "pg";
 import { marked } from "marked";
@@ -116,6 +119,18 @@ async function initDb() {
       kind text not null default 'text',
       steps jsonb not null default '[]'
     );
+    create table if not exists sites (
+      id serial primary key,
+      user_id int not null unique references users(id) on delete cascade,
+      slug text not null unique,
+      updated_at timestamptz not null default now()
+    );
+    create table if not exists site_files (
+      site_id int not null references sites(id) on delete cascade,
+      name text not null,
+      content text not null,
+      unique (site_id, name)
+    );
     create table if not exists submissions (
       id serial primary key,
       user_id int not null references users(id) on delete cascade,
@@ -133,6 +148,7 @@ async function seedContent() {
   const dir = path.join(__dirname, "content", "modules");
   const files = (await fs.readdir(dir)).filter((f) => f.endsWith(".md")).sort();
   const tasks = JSON.parse(await fs.readFile(path.join(__dirname, "content", "tasks.json"), "utf8"));
+  const slugs = files.map((f) => f.replace(/\.md$/, ""));
   // Borra las consignas que ya no están en tasks.json (sus entregas se borran en cascada)
   const keys = Object.values(tasks).flat().map((t) => t.key);
   await pool.query("delete from tasks where key <> all($1::text[])", [keys]);
@@ -153,6 +169,11 @@ async function seedContent() {
       );
     }
   }
+  // Borra los módulos que ya no tienen archivo. Va DESPUÉS de actualizar las consignas: así una consigna
+  // que cambió de módulo (mismo key) ya apunta al módulo nuevo y conserva sus entregas; lo que quede
+  // colgando del módulo viejo se borra primero (tasks tiene clave foránea a modules).
+  await pool.query("delete from tasks where module_slug <> all($1::text[])", [slugs]);
+  await pool.query("delete from modules where slug <> all($1::text[])", [slugs]);
 }
 
 // ---------- Contraseñas y sesiones ----------
@@ -201,7 +222,49 @@ function tooManyAttempts(ip) {
 // ---------- App ----------
 const app = express();
 app.set("trust proxy", 1);
-app.use(express.json({ limit: "20kb" }));
+// Las páginas de estudiantes se sirven ANTES de cualquier otra cosa (sin sesión, sin cookies, sin parseo).
+// Es contenido NO confiable: ver el comentario de la sección "Sitios de estudiantes" más abajo.
+const SITE_CONTENT_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+};
+app.use("/sitios", (req, res, next) => {
+  // sandbox sin allow-same-origin: aunque la página se abra directo en una pestaña, su origen es opaco
+  // y no puede leer cookies ni llamar a la API de la app como si fuera quien la mira.
+  res.set({
+    "Content-Security-Policy": "sandbox allow-scripts allow-forms allow-popups allow-modals",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-cache",
+  });
+  next();
+});
+// Sin la barra final los links relativos (style.css) se romperían: se redirige a /sitios/<slug>/
+app.all("/sitios/:slug", (req, res, next) =>
+  req.path.endsWith("/") ? next() : res.redirect(301, `/sitios/${req.params.slug}/`));
+app.all("/sitios/:slug/*", async (req, res) => {
+  try {
+    const text = (code, msg) => res.status(code).type("text/plain; charset=utf-8").send(msg);
+    if (req.method !== "GET" && req.method !== "HEAD") return text(405, "Método no permitido");
+    const name = (req.params[0] || "index.html").toLowerCase();
+    const type = SITE_CONTENT_TYPES[path.extname(name)];
+    if (!type || !/^[0-9a-f]{32}$/.test(req.params.slug)) return text(404, "No encontrado");
+    const { rows } = await pool.query(
+      `select f.content from site_files f join sites s on s.id=f.site_id where s.slug=$1 and f.name=$2`,
+      [req.params.slug, name]
+    );
+    if (!rows[0]) return text(404, "No encontrado");
+    res.set("Content-Type", type).send(Buffer.from(rows[0].content, "utf8")); // tipo fijado por extensión, nunca del cliente
+  } catch (e) {
+    console.error(e);
+    res.status(500).type("text/plain; charset=utf-8").send("Error del servidor");
+  }
+});
+
+// JSON de la API: 20kb. La subida de sitios tiene su propio límite (ver más abajo).
+const smallJson = express.json({ limit: "20kb" });
+app.use((req, res, next) => (/^\/api\/tasks\/[^/]+\/site$/.test(req.path) ? next() : smallJson(req, res, next)));
 
 app.use(async (req, res, next) => {
   const token = parseCookies(req).session;
@@ -320,26 +383,10 @@ async function moduleOverview() {
   }));
 }
 
-// La guía de instalación se desbloquea al entregar la encuesta de nivel (el docente siempre la ve).
-async function guideUnlocked(user) {
-  if (user.role === "admin") return true;
-  const { rows } = await pool.query(
-    `select 1 from submissions s join tasks t on t.key=s.task_key where s.user_id=$1 and t.kind='form' limit 1`,
-    [user.id]
-  );
-  return rows.length > 0;
-}
-
 app.get("/api/modules", needUser, needCourse, wrap(async (req, res) => {
   const overview = await moduleOverview();
   const { rows: students } = await pool.query("select count(*)::int n from users where role='student'");
-  res.json({ modules: overview, students: students[0].n, guideUnlocked: await guideUnlocked(req.user) });
-}));
-
-app.get("/api/guide", needUser, needCourse, wrap(async (req, res) => {
-  if (!(await guideUnlocked(req.user))) return res.status(403).json({ error: "Completá la encuesta de nivel para ver la guía" });
-  const md = await fs.readFile(path.join(__dirname, "content", "guia-instalacion.md"), "utf8");
-  res.json({ html: marked.parse(md) });
+  res.json({ modules: overview, students: students[0].n });
 }));
 
 app.get("/api/modules/:slug", needUser, needCourse, wrap(async (req, res) => {
@@ -361,6 +408,7 @@ app.post("/api/tasks/:key/submit", needUser, wrap(async (req, res) => {
   const { rows } = await pool.query("select key, kind, title, module_slug from tasks where key=$1", [req.params.key]);
   const task = rows[0];
   if (!task) return res.status(404).json({ error: "No existe la consigna" });
+  if (task.kind === "site") return res.status(400).json({ error: "Esta consigna se entrega subiendo los archivos de tu página" });
   if (task.kind !== "form" && req.user.role !== "admin" && !(await isCourseActive()))
     return res.status(403).json({ error: "El curso todavía no está activo" });
   let content;
@@ -386,6 +434,107 @@ app.post("/api/tasks/:key/submit", needUser, wrap(async (req, res) => {
   // Las respuestas de la encuesta son privadas: no van a la pantalla de clase
   if (task.kind !== "form") broadcast({ name: req.user.name, task: task.title, kind: task.kind, content, at: new Date().toISOString() });
   res.json({ ok: true });
+}));
+
+// ---------- Sitios de estudiantes ----------
+// El HTML/JS que suben los estudiantes es contenido NO confiable. Si corriera en el origen de la app, su script
+// podría actuar como quien lo mira (por ejemplo el docente, que puede listar las claves de API de todos).
+// Defensas: (1) se sirve desde /sitios/<slug>/ con un slug aleatorio, sin leer la sesión; (2) toda respuesta lleva
+// "Content-Security-Policy: sandbox" SIN allow-same-origin (origen opaco); (3) la app lo incrusta en un
+// <iframe sandbox="allow-scripts allow-forms"> también sin allow-same-origin.
+const SITE_MAX_FILES = 6;
+const SITE_MAX_FILE = 300 * 1024;
+const SITE_MAX_TOTAL = 1024 * 1024;
+const SITE_EXT = [".html", ".css", ".js"];
+
+// Valida y normaliza los archivos subidos. Lanza Error con un mensaje en español para mostrar tal cual.
+function cleanSiteFiles(raw) {
+  if (!Array.isArray(raw) || !raw.length) throw new Error("Elegí al menos un archivo para subir");
+  if (raw.length > SITE_MAX_FILES) throw new Error(`Subiste demasiados archivos: el máximo es ${SITE_MAX_FILES}`);
+  const files = raw.map((f) => ({ name: typeof f?.name === "string" ? f.name.trim().toLowerCase() : "", content: f?.content }));
+  for (const f of files) {
+    if (!f.name) throw new Error("Hay un archivo sin nombre");
+    if (typeof f.content !== "string") throw new Error(`No se pudo leer el contenido de "${f.name.slice(0, 60)}"`);
+    if (!SITE_EXT.includes(path.extname(f.name)))
+      throw new Error(`"${f.name.slice(0, 60)}" no se puede subir: solo se aceptan archivos .html, .css y .js`);
+  }
+  // Un único .html con otro nombre pasa a ser index.html
+  if (!files.some((f) => f.name === "index.html")) {
+    const htmls = files.filter((f) => f.name.endsWith(".html"));
+    if (htmls.length === 1) htmls[0].name = "index.html";
+  }
+  const seen = new Set();
+  for (const f of files) {
+    if (!/^[a-z0-9._-]{1,60}$/.test(f.name) || f.name.includes("..") || f.name.startsWith("."))
+      throw new Error(`El nombre "${f.name.slice(0, 60)}" no es válido: usá solo letras sin acentos, números, punto, guion y guion bajo (por ejemplo style.css)`);
+    if (seen.has(f.name)) throw new Error(`Subiste dos veces el archivo "${f.name}"`);
+    seen.add(f.name);
+  }
+  let total = 0;
+  for (const f of files) {
+    const size = Buffer.byteLength(f.content, "utf8");
+    if (f.content.includes("\0")) throw new Error(`"${f.name}" no parece un archivo de texto`);
+    if (size > SITE_MAX_FILE) throw new Error(`"${f.name}" es muy grande (${Math.ceil(size / 1024)} KB): el máximo es ${SITE_MAX_FILE / 1024} KB por archivo`);
+    total += size;
+  }
+  if (total > SITE_MAX_TOTAL) throw new Error(`Los archivos pesan ${Math.ceil(total / 1024)} KB en total: el máximo es ${SITE_MAX_TOTAL / 1024} KB`);
+  const index = files.find((f) => f.name === "index.html");
+  if (!index || !index.content.trim()) throw new Error("Falta el archivo index.html: es la página principal y tiene que tener contenido");
+  return files;
+}
+
+app.post("/api/tasks/:key/site", needUser, express.json({ limit: "2mb" }), wrap(async (req, res) => {
+  const { rows } = await pool.query("select key, kind, title, module_slug from tasks where key=$1", [req.params.key]);
+  const task = rows[0];
+  if (!task) return res.status(404).json({ error: "No existe la consigna" });
+  if (task.kind !== "site") return res.status(400).json({ error: "Esta consigna no es de subir una página" });
+  // Igual que las otras entregas: fase del curso y módulo desbloqueado (el docente siempre puede)
+  if (req.user.role !== "admin" && !(await isCourseActive()))
+    return res.status(403).json({ error: "El curso todavía no está activo" });
+  const mod = (await moduleOverview()).find((m) => m.slug === task.module_slug);
+  if (!mod.unlocked && req.user.role !== "admin") return res.status(403).json({ error: "Módulo bloqueado" });
+  let files;
+  try {
+    files = cleanSiteFiles(req.body?.files);
+  } catch (e) {
+    return res.status(400).json({ error: e.message });
+  }
+  const client = await pool.connect();
+  let url;
+  try {
+    await client.query("begin");
+    // Volver a subir reemplaza todo el sitio y conserva el slug
+    const { rows: s } = await client.query(
+      `insert into sites (user_id, slug) values ($1,$2)
+       on conflict (user_id) do update set updated_at=now() returning id, slug`,
+      [req.user.id, crypto.randomBytes(16).toString("hex")]
+    );
+    await client.query("delete from site_files where site_id=$1", [s[0].id]);
+    for (const f of files) await client.query("insert into site_files (site_id, name, content) values ($1,$2,$3)", [s[0].id, f.name, f.content]);
+    url = `/sitios/${s[0].slug}/`;
+    await client.query(
+      `insert into submissions (user_id, task_key, content) values ($1,$2,$3)
+       on conflict (user_id, task_key) do update set content=$3, created_at=now()`,
+      [req.user.id, task.key, url]
+    );
+    await client.query("commit");
+  } catch (e) {
+    await client.query("rollback").catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+  broadcast({ name: req.user.name, task: task.title, kind: "site", content: url, at: new Date().toISOString() });
+  res.json({ ok: true, url, files: files.map((f) => f.name) });
+}));
+
+// Showcase: las páginas publicadas (solo nombre y URL; nada de mails)
+app.get("/api/showcase", needUser, needCourse, wrap(async (req, res) => {
+  const { rows } = await pool.query(
+    `select u.name, s.slug, s.updated_at from sites s join users u on u.id=s.user_id order by s.updated_at desc`
+  );
+  res.set("Cache-Control", "no-store");
+  res.json({ sites: rows.map((r) => ({ name: r.name, url: `/sitios/${r.slug}/`, updatedAt: r.updated_at })) });
 }));
 
 // --- Docente
@@ -472,10 +621,23 @@ app.get("/api/class/stream", needAdmin, (req, res) => {
   });
 });
 
+// --- Presentación del docente (carpeta presentacion/, fuera de public/): solo se entrega con sesión de docente.
+// Sin esa sesión, la página vuelve al inicio y sus archivos responden 403.
+app.use(
+  "/presentacion",
+  (req, res, next) => {
+    if (req.user?.role === "admin") return next();
+    return req.path === "/" ? res.redirect(302, "/") : res.status(403).json({ error: "Solo el docente" });
+  },
+  express.static(path.join(__dirname, "presentacion"), { setHeaders: (res) => res.setHeader("Cache-Control", "private, no-cache") })
+);
+
 app.get("/healthz", (req, res) => res.send("ok"));
 // no-cache = el navegador revalida siempre; así los cambios en vivo se ven al recargar
 app.use(express.static(path.join(__dirname, "public"), { setHeaders: (res) => res.setHeader("Cache-Control", "no-cache") }));
 app.use((err, req, res, next) => {
+  if (err.status === 413) return res.status(413).json({ error: "Lo que mandaste es demasiado grande" });
+  if (err.status === 400 && err.type === "entity.parse.failed") return res.status(400).json({ error: "No se entendió lo que mandaste" });
   console.error(err);
   res.status(500).json({ error: "Error del servidor" });
 });

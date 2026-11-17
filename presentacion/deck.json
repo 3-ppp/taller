@@ -1,0 +1,30 @@
+{
+  "v": 5,
+  "createdOnFiles": { "v": 1, "at": "2026-11-17T12:00:00Z" },
+  "lists": "css",
+  "format": { "v": 1, "shared": ["project/deck.css"] },
+  "title": "Clase 1: qué es esto de la IA",
+  "cover": "cover",
+  "order": [
+    "cover", "mapa",
+    "s1", "prediccion", "tokens", "lectura", "inventa", "historia",
+    "s2", "conversacion", "contexto", "pedido",
+    "s3", "ciclo", "chat-agente",
+    "s4", "datos-cara", "pagina", "ejercicio",
+    "responsable", "cierre"
+  ],
+  "sections": {
+    "intro": { "description": "Apertura: la idea central de la clase y el recorrido en cuatro partes.", "start": "cover" },
+    "modelo": { "description": "El modelo: predice la siguiente palabra, cuánto leyó, por qué inventa y de dónde salió.", "start": "s1" },
+    "chat": { "description": "El chat: el modelo más la conversación, la ventana de contexto y cómo pedir mejor.", "start": "s2" },
+    "agente": { "description": "El agente: modelo, herramientas y un ciclo que se repite hasta terminar.", "start": "s3" },
+    "software": { "description": "Qué se puede hacer con software: datos más una cara, y el ejercicio de la página web.", "start": "s4" },
+    "cierre": { "description": "Uso responsable y cierre con la idea central.", "start": "responsable" }
+  },
+  "faces": {
+    "space-grotesk": { "family": "Space Grotesk", "href": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap" },
+    "inter": { "family": "Inter", "href": "https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" },
+    "jetbrains-mono": { "family": "JetBrains Mono", "href": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" }
+  },
+  "designSystems": []
+}
