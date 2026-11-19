@@ -1,6 +1,8 @@
-// App del curso de IA (una clase introductoria, sin instalar nada): registro/login, encuesta de nivel,
-// consignas con entregas, pantalla de clase en vivo y publicación de páginas web de los estudiantes
-// (que se sirven aisladas en /sitios/<slug>/ y se muestran en el Showcase).
+// App de la Clase 1 del curso de IA (abierta y gratuita, sin instalar nada): registro (nombre, mail y celular
+// opcional para el grupo de WhatsApp), encuesta de nivel, consignas con entregas, pantalla de clase en vivo y
+// publicación de páginas web de los estudiantes (que se sirven aisladas en /sitios/<slug>/ y se muestran en el
+// Showcase). Las claves de API por estudiante y el desbloqueo por módulos se quitaron para esta primera clase:
+// están en el historial de git (commit a53749c) por si se retoman.
 import express from "express";
 import pg from "pg";
 import { marked } from "marked";
@@ -13,37 +15,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === "production";
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "").toLowerCase();
-const INVITE_CODE = process.env.INVITE_CODE || ""; // si está vacío, el registro es abierto
-const UNLOCK_THRESHOLD = Number(process.env.UNLOCK_THRESHOLD || 4);
+// Registro abierto a cualquiera que tenga el link. Este tope solo evita que alguien llene la base con cuentas falsas:
+// con la clase abierta se espera mucha menos gente. Se cambia con la variable MAX_STUDENTS.
+const MAX_STUDENTS = Number(process.env.MAX_STUDENTS || 60);
 const SESSION_DAYS = 30;
 
 const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL || "postgres://curso:curso@localhost:5432/curso",
 });
-
-// ---------- Claves de API (OpenRouter): se guardan cifradas ----------
-// KEYS_SECRET es obligatoria en producción. Con ella se cifran (AES-256-GCM) las claves en la base:
-// si alguien obtiene un backup de la base, no ve las claves sin este secreto.
-if (IS_PROD && !process.env.KEYS_SECRET) throw new Error("Falta la variable KEYS_SECRET");
-const KEYS_SECRET = process.env.KEYS_SECRET || "solo-para-desarrollo-local";
-const ENC_KEY = crypto.scryptSync(KEYS_SECRET, "curso-ai-api-keys", 32);
-function encryptKey(plain) {
-  const iv = crypto.randomBytes(12);
-  const c = crypto.createCipheriv("aes-256-gcm", ENC_KEY, iv);
-  const ct = Buffer.concat([c.update(plain, "utf8"), c.final()]);
-  return [iv, c.getAuthTag(), ct].map((b) => b.toString("base64")).join(".");
-}
-function decryptKey(stored) {
-  if (!stored) return null;
-  try {
-    const [iv, tag, ct] = stored.split(".").map((s) => Buffer.from(s, "base64"));
-    const d = crypto.createDecipheriv("aes-256-gcm", ENC_KEY, iv);
-    d.setAuthTag(tag);
-    return Buffer.concat([d.update(ct), d.final()]).toString("utf8");
-  } catch {
-    return null; // secreto distinto o dato corrupto
-  }
-}
 
 const INTAKE = JSON.parse(await fs.readFile(path.join(__dirname, "content", "intake.json"), "utf8"));
 
@@ -97,8 +76,8 @@ async function initDb() {
     );
     create table if not exists settings (key text primary key, value text not null);
     insert into settings (key, value) values ('course_active', 'false') on conflict (key) do nothing;
-    alter table users add column if not exists api_key_enc text;
-    alter table users add column if not exists api_key_at timestamptz;
+    insert into settings (key, value) values ('closed_modules', '[]') on conflict (key) do nothing;
+    alter table users add column if not exists phone text;
     create table if not exists sessions (
       token text primary key,
       user_id int not null references users(id) on delete cascade,
@@ -108,8 +87,7 @@ async function initDb() {
       slug text primary key,
       position int not null,
       title text not null,
-      body_md text not null,
-      forced_open boolean not null default false
+      body_md text not null
     );
     create table if not exists tasks (
       key text primary key,
@@ -209,14 +187,32 @@ async function startSession(res, userId) {
   });
 }
 
-// Límite simple de intentos de login por IP (en memoria; alcanza para 5 estudiantes)
-const attempts = new Map();
-function tooManyAttempts(ip) {
-  const now = Date.now();
-  const list = (attempts.get(ip) || []).filter((t) => now - t < 10 * 60 * 1000);
-  list.push(now);
-  attempts.set(ip, list);
-  return list.length > 20;
+// Límites de intentos (en memoria). En el aula todos entran por el mismo wifi, o sea la misma IP: por eso los
+// inicios de sesión fallidos se cuentan por IP + mail (una persona que se equivoca no bloquea a las demás) y
+// el tope por IP es alto.
+const WINDOW_MS = 10 * 60 * 1000;
+const hits = new Map();
+const recent = (key) => {
+  const list = (hits.get(key) || []).filter((t) => Date.now() - t < WINDOW_MS);
+  hits.set(key, list);
+  return list;
+};
+const record = (key) => {
+  const list = recent(key);
+  list.push(Date.now());
+  return list.length;
+};
+setInterval(() => { for (const k of [...hits.keys()]) if (!recent(k).length) hits.delete(k); }, WINDOW_MS).unref();
+const TOO_MANY = { error: "Demasiados intentos. Esperá unos minutos y probá de nuevo." };
+
+// Celular opcional: se guarda solo con dígitos (y un + inicial si lo puso), para armar el grupo de WhatsApp.
+function cleanPhone(raw) {
+  const text = String(raw ?? "").trim();
+  if (!text) return null;
+  if (text.length > 30 || !/^[+\d\s().-]+$/.test(text)) throw new Error("El celular solo puede tener números, espacios, + y guiones");
+  const digits = text.replace(/\D/g, "");
+  if (digits.length < 8 || digits.length > 15) throw new Error("El celular no parece válido: revisá que tenga el código de área");
+  return (text.startsWith("+") ? "+" : "") + digits;
 }
 
 // ---------- App ----------
@@ -286,31 +282,48 @@ const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 // --- Autenticación
 app.post("/api/register", wrap(async (req, res) => {
-  if (tooManyAttempts(req.ip)) return res.status(429).json({ error: "Demasiados intentos" });
-  const { name = "", email = "", password = "", invite = "" } = req.body || {};
-  if (INVITE_CODE && invite !== INVITE_CODE) return res.status(403).json({ error: "Código de invitación incorrecto" });
-  if (!name.trim() || !/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ error: "Nombre o mail inválido" });
+  if (record("reg|" + req.ip) > 60) return res.status(429).json(TOO_MANY);
+  const name = String(req.body?.name ?? "").trim();
+  const email = String(req.body?.email ?? "").trim().toLowerCase();
+  const password = String(req.body?.password ?? "");
+  if (!name || name.length > 80) return res.status(400).json({ error: "Escribí tu nombre (hasta 80 caracteres)" });
+  if (email.length > 200 || !/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ error: "Revisá el mail: no parece válido" });
+  let phone;
+  try {
+    phone = cleanPhone(req.body?.phone);
+  } catch (e) {
+    return res.status(400).json({ error: e.message });
+  }
   if (password.length < 8) return res.status(400).json({ error: "La contraseña necesita al menos 8 caracteres" });
-  const role = email.toLowerCase() === ADMIN_EMAIL ? "admin" : "student";
+  const role = email === ADMIN_EMAIL ? "admin" : "student";
+  if (role === "student") {
+    const { rows } = await pool.query("select count(*)::int n from users where role='student'");
+    if (rows[0].n >= MAX_STUDENTS) return res.status(403).json({ error: "El cupo de la clase está completo. Escribile al docente." });
+  }
   try {
     const { rows } = await pool.query(
-      `insert into users (name, email, password_hash, role) values ($1,$2,$3,$4) returning id`,
-      [name.trim().slice(0, 80), email.toLowerCase(), hashPassword(password), role]
+      `insert into users (name, email, phone, password_hash, role) values ($1,$2,$3,$4,$5) returning id`,
+      [name, email, phone, hashPassword(password), role]
     );
     await startSession(res, rows[0].id);
     res.json({ ok: true });
   } catch (e) {
-    if (e.code === "23505") return res.status(409).json({ error: "Ese mail ya está registrado" });
+    if (e.code === "23505") return res.status(409).json({ error: "Ese mail ya está registrado: tocá \"Ya tengo cuenta\" para entrar" });
     throw e;
   }
 }));
 
 app.post("/api/login", wrap(async (req, res) => {
-  if (tooManyAttempts(req.ip)) return res.status(429).json({ error: "Demasiados intentos" });
-  const { email = "", password = "" } = req.body || {};
-  const { rows } = await pool.query("select id, password_hash from users where email=$1", [email.toLowerCase()]);
-  if (!rows[0] || !verifyPassword(password, rows[0].password_hash))
+  const email = String(req.body?.email ?? "").trim().toLowerCase();
+  const password = String(req.body?.password ?? "");
+  const perAccount = "login|" + req.ip + "|" + email, perIp = "loginip|" + req.ip;
+  if (recent(perAccount).length >= 10 || recent(perIp).length >= 100) return res.status(429).json(TOO_MANY);
+  const { rows } = await pool.query("select id, password_hash from users where email=$1", [email]);
+  if (!rows[0] || !verifyPassword(password, rows[0].password_hash)) {
+    record(perAccount);
+    record(perIp);
     return res.status(401).json({ error: "Mail o contraseña incorrectos" });
+  }
   await startSession(res, rows[0].id);
   res.json({ ok: true });
 }));
@@ -329,6 +342,11 @@ async function isCourseActive() {
   const { rows } = await pool.query("select value from settings where key='course_active'");
   return rows[0]?.value === "true";
 }
+// Clases cerradas: el docente las cierra/abre desde el panel. Un estudiante no las ve ni puede entregar en ellas.
+async function closedModules() {
+  const { rows } = await pool.query("select value from settings where key='closed_modules'");
+  try { return JSON.parse(rows[0]?.value || "[]"); } catch { return []; }
+}
 const needCourse = wrap(async (req, res, next) => {
   if (req.user?.role === "admin" || (await isCourseActive())) return next();
   res.status(403).json({ error: "El curso todavía no está activo", phase: "registro" });
@@ -343,6 +361,15 @@ app.put("/api/admin/state", needAdmin, wrap(async (req, res) => {
   res.json({ courseActive: active });
 }));
 
+app.put("/api/admin/modules/:slug/closed", needAdmin, wrap(async (req, res) => {
+  const { rows } = await pool.query("select 1 from modules where slug=$1", [req.params.slug]);
+  if (!rows.length) return res.status(404).json({ error: "No existe la clase" });
+  const set = new Set(await closedModules());
+  if (req.body?.closed === true) set.add(req.params.slug); else set.delete(req.params.slug);
+  await pool.query("update settings set value=$1 where key='closed_modules'", [JSON.stringify([...set])]);
+  res.json({ closed: set.has(req.params.slug) });
+}));
+
 // La encuesta de nivel está disponible en las dos fases
 app.get("/api/intake", needUser, wrap(async (req, res) => {
   const { rows } = await pool.query(
@@ -355,13 +382,12 @@ app.get("/api/intake", needUser, wrap(async (req, res) => {
 }));
 
 // --- Módulos y progreso
-// Un módulo se desbloquea si es el primero, si el docente lo abrió, o si suficientes
-// estudiantes terminaron todas las consignas del módulo anterior.
+// Por ahora hay una sola clase y está siempre abierta (cuando el curso está activo). El progreso es del grupo.
 async function moduleOverview() {
   const { rows: students } = await pool.query("select count(*)::int n from users where role='student'");
   const S = students[0].n;
   const { rows } = await pool.query(`
-    select m.slug, m.position, m.title, m.forced_open,
+    select m.slug, m.position, m.title,
       (select count(*)::int from tasks t where t.module_slug=m.slug) as task_count,
       (select count(*)::int from submissions s join tasks t on t.key=s.task_key join users u on u.id=s.user_id
          where t.module_slug=m.slug and u.role='student') as done_count,
@@ -370,29 +396,29 @@ async function moduleOverview() {
             where s.user_id=u.id and t.module_slug=m.slug) = (select count(*) from tasks t where t.module_slug=m.slug)
          and (select count(*) from tasks t where t.module_slug=m.slug) > 0) as finished_students
     from modules m order by m.position`);
-  const needed = Math.max(1, Math.min(UNLOCK_THRESHOLD, S));
-  return rows.map((m, i) => ({
+  return rows.map((m) => ({
     slug: m.slug,
     title: m.title,
     taskCount: m.task_count,
     progress: m.task_count && S ? m.done_count / (m.task_count * S) : 0,
     finishedStudents: m.finished_students,
-    unlocked: i === 0 || m.forced_open || rows[i - 1].finished_students >= needed,
-    forcedOpen: m.forced_open,
-    needed,
   }));
 }
 
 app.get("/api/modules", needUser, needCourse, wrap(async (req, res) => {
-  const overview = await moduleOverview();
+  const closed = await closedModules();
+  const isAdmin = req.user.role === "admin";
+  const overview = (await moduleOverview())
+    .map((m) => ({ ...m, closed: closed.includes(m.slug) }))
+    .filter((m) => isAdmin || !m.closed);
   const { rows: students } = await pool.query("select count(*)::int n from users where role='student'");
   res.json({ modules: overview, students: students[0].n });
 }));
 
 app.get("/api/modules/:slug", needUser, needCourse, wrap(async (req, res) => {
   const overview = (await moduleOverview()).find((m) => m.slug === req.params.slug);
-  if (!overview) return res.status(404).json({ error: "No existe" });
-  if (!overview.unlocked && req.user.role !== "admin") return res.status(403).json({ error: "Módulo bloqueado todavía" });
+  if (!overview || (req.user.role !== "admin" && (await closedModules()).includes(req.params.slug)))
+    return res.status(404).json({ error: "No existe" });
   const { rows } = await pool.query("select title, body_md from modules where slug=$1", [req.params.slug]);
   const { rows: tasks } = await pool.query(
     `select t.key, t.title, t.kind, t.steps, s.content as submission
@@ -408,6 +434,10 @@ app.post("/api/tasks/:key/submit", needUser, wrap(async (req, res) => {
   const { rows } = await pool.query("select key, kind, title, module_slug from tasks where key=$1", [req.params.key]);
   const task = rows[0];
   if (!task) return res.status(404).json({ error: "No existe la consigna" });
+  if (task.kind !== "form") {
+  if (req.user.role !== "admin" && (await closedModules()).includes(task.module_slug))
+    return res.status(403).json({ error: "Esta clase está cerrada" });
+  }
   if (task.kind === "site") return res.status(400).json({ error: "Esta consigna se entrega subiendo los archivos de tu página" });
   if (task.kind !== "form" && req.user.role !== "admin" && !(await isCourseActive()))
     return res.status(403).json({ error: "El curso todavía no está activo" });
@@ -422,10 +452,8 @@ app.post("/api/tasks/:key/submit", needUser, wrap(async (req, res) => {
     content = String(req.body?.content || "").trim().slice(0, 4000);
     if (!content) return res.status(400).json({ error: "Falta el contenido" });
   }
-  if (task.kind === "link"&& !/^https?:\/\/\S+$/i.test(content))
+  if (task.kind === "link" && !/^https?:\/\/\S+$/i.test(content))
     return res.status(400).json({ error: "Pegá un link que empiece con http:// o https://" });
-  const mod = (await moduleOverview()).find((m) => m.slug === task.module_slug);
-  if (!mod.unlocked && req.user.role !== "admin") return res.status(403).json({ error: "Módulo bloqueado" });
   await pool.query(
     `insert into submissions (user_id, task_key, content) values ($1,$2,$3)
      on conflict (user_id, task_key) do update set content=$3, created_at=now()`,
@@ -438,7 +466,7 @@ app.post("/api/tasks/:key/submit", needUser, wrap(async (req, res) => {
 
 // ---------- Sitios de estudiantes ----------
 // El HTML/JS que suben los estudiantes es contenido NO confiable. Si corriera en el origen de la app, su script
-// podría actuar como quien lo mira (por ejemplo el docente, que puede listar las claves de API de todos).
+// podría actuar como quien lo mira (por ejemplo el docente, que puede ver los mails y celulares de todos).
 // Defensas: (1) se sirve desde /sitios/<slug>/ con un slug aleatorio, sin leer la sesión; (2) toda respuesta lleva
 // "Content-Security-Policy: sandbox" SIN allow-same-origin (origen opaco); (3) la app lo incrusta en un
 // <iframe sandbox="allow-scripts allow-forms"> también sin allow-same-origin.
@@ -488,11 +516,12 @@ app.post("/api/tasks/:key/site", needUser, express.json({ limit: "2mb" }), wrap(
   const task = rows[0];
   if (!task) return res.status(404).json({ error: "No existe la consigna" });
   if (task.kind !== "site") return res.status(400).json({ error: "Esta consigna no es de subir una página" });
-  // Igual que las otras entregas: fase del curso y módulo desbloqueado (el docente siempre puede)
+  if (req.user.role !== "admin" && (await closedModules()).includes(task.module_slug))
+    return res.status(403).json({ error: "Esta clase está cerrada" });
+
+  // Igual que las otras entregas: solo con el curso activo (el docente siempre puede)
   if (req.user.role !== "admin" && !(await isCourseActive()))
     return res.status(403).json({ error: "El curso todavía no está activo" });
-  const mod = (await moduleOverview()).find((m) => m.slug === task.module_slug);
-  if (!mod.unlocked && req.user.role !== "admin") return res.status(403).json({ error: "Módulo bloqueado" });
   let files;
   try {
     files = cleanSiteFiles(req.body?.files);
@@ -537,48 +566,22 @@ app.get("/api/showcase", needUser, needCourse, wrap(async (req, res) => {
   res.json({ sites: rows.map((r) => ({ name: r.name, url: `/sitios/${r.slug}/`, updatedAt: r.updated_at })) });
 }));
 
-// --- Docente
-app.post("/api/admin/modules/:slug/open", needAdmin, wrap(async (req, res) => {
-  const open = req.body?.open !== false;
-  await pool.query("update modules set forced_open=$2 where slug=$1", [req.params.slug, open]);
-  res.json({ ok: true });
-}));
-
-// --- Perfil: cada persona ve solo su propia clave
-app.get("/api/profile", needUser, wrap(async (req, res) => {
-  const { rows } = await pool.query("select name, email, api_key_enc, api_key_at from users where id=$1", [req.user.id]);
-  res.set("Cache-Control", "no-store");
-  // Mientras el curso no está activo, la clave no se muestra aunque ya esté asignada
-  const visible = req.user.role === "admin" || (await isCourseActive());
-  res.json({
-    name: rows[0].name, email: rows[0].email, courseActive: visible,
-    apiKey: visible ? decryptKey(rows[0].api_key_enc) : null, apiKeyAt: visible ? rows[0].api_key_at : null,
-  });
-}));
-
-// --- Panel del docente: todas las personas registradas y su clave asignada
+// --- Panel del docente: todas las personas registradas (con celular, para armar el grupo de WhatsApp)
 app.get("/api/admin/users", needAdmin, wrap(async (req, res) => {
   const { rows } = await pool.query(
-    `select u.id, u.name, u.email, u.role, u.created_at, u.api_key_enc, u.api_key_at,
-       exists(select 1 from submissions s join tasks t on t.key=s.task_key where s.user_id=u.id and t.kind='form') as intake_done
+    `select u.id, u.name, u.email, u.phone, u.role, u.created_at,
+       exists(select 1 from submissions s join tasks t on t.key=s.task_key where s.user_id=u.id and t.kind='form') as intake_done,
+       exists(select 1 from sites si where si.user_id=u.id) as has_site
      from users u order by (u.role='admin') desc, u.created_at`
   );
   res.set("Cache-Control", "no-store");
-  res.json({ users: rows.map((r) => ({
-    id: r.id, name: r.name, email: r.email, role: r.role, createdAt: r.created_at,
-    intakeDone: r.intake_done, apiKey: decryptKey(r.api_key_enc), apiKeyAt: r.api_key_at,
-  })) });
-}));
-
-app.put("/api/admin/users/:id/key", needAdmin, wrap(async (req, res) => {
-  const key = String(req.body?.key ?? "").trim();
-  if (key && (key.length > 300 || /\s/.test(key))) return res.status(400).json({ error: "La clave no puede tener espacios" });
-  const { rowCount } = await pool.query(
-    "update users set api_key_enc=$2, api_key_at=case when $2::text is null then null else now() end where id=$1",
-    [req.params.id, key ? encryptKey(key) : null]
-  );
-  if (!rowCount) return res.status(404).json({ error: "No existe el usuario" });
-  res.json({ ok: true });
+  res.json({
+    maxStudents: MAX_STUDENTS,
+    users: rows.map((r) => ({
+      id: r.id, name: r.name, email: r.email, phone: r.phone, role: r.role, createdAt: r.created_at,
+      intakeDone: r.intake_done, hasSite: r.has_site,
+    })),
+  });
 }));
 
 // Respuestas de la encuesta de nivel (solo docente)
@@ -621,13 +624,17 @@ app.get("/api/class/stream", needAdmin, (req, res) => {
   });
 });
 
-// --- Presentación del docente (carpeta presentacion/, fuera de public/): solo se entrega con sesión de docente.
-// Sin esa sesión, la página vuelve al inicio y sus archivos responden 403.
+// --- Presentación (carpeta presentacion/, fuera de public/): pública. Las notas del docente (<aside>) solo
+// se entregan con sesión de docente; para el resto se quitan de cada slide.
 app.use(
   "/presentacion",
   (req, res, next) => {
     if (req.user?.role === "admin") return next();
-    return req.path === "/" ? res.redirect(302, "/") : res.status(403).json({ error: "Solo el docente" });
+    const m = req.path.match(/^\/slides\/([\w.-]+\.html)$/);
+    if (!m) return next();
+    fs.readFile(path.join(__dirname, "presentacion", "slides", m[1]), "utf8")
+      .then((html) => res.set("Cache-Control", "public, no-cache").type("html").send(html.replace(/<aside[\s\S]*?<\/aside>/gi, "")))
+      .catch(() => next());
   },
   express.static(path.join(__dirname, "presentacion"), { setHeaders: (res) => res.setHeader("Cache-Control", "private, no-cache") })
 );

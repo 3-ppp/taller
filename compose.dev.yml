@@ -14,8 +14,6 @@ services:
       NODE_ENV: development
       DATABASE_URL: postgres://curso:curso@db:5432/curso
       ADMIN_EMAIL: docente@example.com
-      INVITE_CODE: ""
-      KEYS_SECRET: solo-para-desarrollo-local
     ports: ["3000:3000"]
     depends_on: [db]
 volumes:

@@ -77,7 +77,7 @@
       document.getElementById("total").style.width = Math.round(100 * modules.reduce((a, m) => a + m.progress, 0) / (modules.length || 1)) + "%";
       document.getElementById("mods").replaceChildren(...modules.map((m) => {
         const d = document.createElement("div");
-        d.textContent = `${m.unlocked ? "●" : "○"} ${m.title}: ${Math.round(m.progress * 100)}%`;
+        d.textContent = `${m.title}: ${Math.round(m.progress * 100)}% completado`;
         return d;
       }));
     }

@@ -55,5 +55,51 @@
         "Escribila en pocas líneas: qué datos manejaría y qué vería la persona que lo use."
       ]
     }
+  ],
+  "02-repaso-y-vocabulario": [
+    {
+      "key": "e2-explicalo",
+      "title": "Explicalo con tus palabras",
+      "kind": "text",
+      "steps": [
+        "Pensá en alguien cercano que no sabe nada de IA (un familiar, un compañero de trabajo).",
+        "Escribí, como si se lo contaras a esa persona, qué diferencia hay entre un modelo, un chat y un agente. Alcanza con 4 o 5 líneas, sin palabras técnicas."
+      ]
+    }
+  ],
+  "03-como-pedirle-bien": [
+    {
+      "key": "e3-preguntame",
+      "title": "Que te pregunte él a vos",
+      "kind": "text",
+      "steps": [
+        "Elegí algo que quieras hacer (una página, un mail difícil, un plan de estudio, lo que sea).",
+        "Pegale este pedido a tu chat: \"Quiero [tu idea]. Antes de empezar, hacéme las 5 preguntas que necesites para hacerlo bien. Preguntame de a una.\"",
+        "Contestá las preguntas y mirá el resultado final.",
+        "Contá acá: qué te preguntó que no habías pensado, y si el resultado fue mejor que si lo hubieras pedido de una sola vez."
+      ]
+    }
+  ],
+  "04-mejora-tu-pagina": [
+    {
+      "key": "e4-pagina-mejorada",
+      "title": "Subí la versión mejorada",
+      "kind": "site",
+      "steps": [
+        "Elegí uno o más desafíos del material y aplicalos de a uno, probando cada cambio.",
+        "Guardá los archivos como la primera vez (index.html y, si tenés, style.css o script.js).",
+        "Subilos acá abajo: tu página anterior se reemplaza y el link se mantiene."
+      ]
+    },
+    {
+      "key": "e4-que-cambio",
+      "title": "Qué mejoraste y cómo lo pediste",
+      "kind": "text",
+      "steps": [
+        "Contá qué desafío o desafíos hiciste.",
+        "Pegá el pedido que más te ayudó (el texto exacto que le escribiste al chat) y decí qué cambió en tu página.",
+        "Si algo no salió, contá qué pasó: es igual de valioso."
+      ]
+    }
   ]
 }

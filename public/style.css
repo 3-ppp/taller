@@ -131,3 +131,12 @@ dd { margin: 2px 0 0; color: var(--muted); }
 .preview { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--line); background: #fff; margin-bottom: 12px; }
 .preview iframe { position: absolute; top: 0; left: 0; width: 300%; height: 300%; border: 0; background: #fff; transform: scale(.3334); transform-origin: 0 0; pointer-events: none; }
 input[type=file] { padding: 8px; }
+
+/* Pantalla inicial: formulario + QR de registro */
+.auth { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+.auth > .card { margin: 14px 0; }
+.qr-card h2 { font-size: 1.15rem; margin-bottom: 14px; }
+.qr-card img { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: #fff; margin-bottom: 12px; }
+.small-note { font-size: .88rem; margin: 6px 0 0; }
+@media (max-width: 860px) { .auth { grid-template-columns: minmax(0, 1fr); } .qr-card { display: none; } }
+.kicker { font-family: var(--mono); font-size: .75rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); margin: 0 0 6px; }

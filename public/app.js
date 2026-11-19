@@ -36,24 +36,31 @@ const bar = (x) => h("div", { class: "bar" }, Object.assign(h("i"), { style: `wi
 function renderNav() {
   $nav.replaceChildren();
   if (!me) return;
-  $nav.append(h("a", { href: "#/perfil" }, "" + me.name));
+  $nav.append(h("span", { class: "muted" }, me.name));
   if (me.role === "admin" || courseActive) $nav.append(h("a", { href: "#/showcase" }, "Showcase"));
   if (me.role === "admin") $nav.append(h("a", { href: "#/panel" }, "Panel"), h("a", { href: "#/encuesta" }, "Encuesta"), h("a", { href: "/presentacion", target: "_blank" }, "Slides"), h("a", { href: "/clase.html", target: "_blank" }, "Pantalla de clase"));
   $nav.append(h("button", { class: "ghost", onclick: async () => { await api("/api/logout", {}); me = null; route(); } }, "Salir"));
 }
 
 function authView() {
-  let mode = "login";
+  // El QR de la pantalla inicial abre directo el registro: taller.puaj.club/#/registro
+  let mode = location.hash === "#/registro" ? "register" : "login";
   const err = h("p", { class: "error" });
   const form = h("form", { class: "card" });
   const draw = () => {
-    const f = (label, name, type = "text") => [h("label", { for: name }, label), h("input", { id: name, name, type, required: true })];
+    const f = (label, name, type = "text", extra = {}) => [h("label", { for: name }, label), h("input", { id: name, name, type, required: true, ...extra })];
+    const reg = mode === "register";
     form.replaceChildren(...[
-      h("h2", {}, mode === "login" ? "Iniciar sesión" : "Crear cuenta"),
-      mode === "register" ? f("Nombre", "name") : [],
-      f("Mail", "email", "email"),
-      f("Contraseña (mínimo 8 caracteres)", "password", "password"),
-      mode === "register" ? [h("label", { for: "invite" }, "Código de invitación"), h("input", { id: "invite", name: "invite" })] : [],
+      h("h2", {}, reg ? "Crear cuenta" : "Iniciar sesión"),
+      reg ? h("p", { class: "muted small-note" }, "Clase 1 abierta y gratuita. Te lleva un minuto.") : [],
+      reg ? f("Nombre", "name", "text", { autocomplete: "name", maxlength: 80 }) : [],
+      f("Mail", "email", "email", { autocomplete: "email", autocapitalize: "none", spellcheck: "false" }),
+      reg ? [
+        h("label", { for: "phone" }, "Celular (opcional)"),
+        h("input", { id: "phone", name: "phone", type: "tel", autocomplete: "tel", inputmode: "tel", placeholder: "+54 9 11 5555 1234" }),
+        h("p", { class: "muted small-note" }, "Lo usamos solo para sumarte al grupo de WhatsApp de la clase. Si preferís no darlo, dejalo vacío."),
+      ] : [],
+      f("Contraseña (mínimo 8 caracteres)", "password", "password", { autocomplete: reg ? "new-password" : "current-password" }),
       err,
       h("div", { class: "row between" },
         h("button", { type: "submit" }, mode === "login" ? "Entrar" : "Registrarme"),
@@ -72,7 +79,14 @@ function authView() {
     } catch (ex) { err.textContent = ex.message; }
   });
   draw();
-  show(form);
+  // QR para que los estudiantes se registren desde el celular al llegar (se oculta en pantallas angostas,
+  // porque quien ya está en el celular no lo necesita). Es un SVG fijo: ver public/qr-registro.svg.
+  const qr = h("aside", { class: "card qr-card" },
+    h("p", { class: "kicker" }, "Primera vez acá"),
+    h("h2", {}, "Escaneá para registrarte"),
+    h("img", { src: "/qr-registro.svg", alt: "Código QR que abre taller.puaj.club/#/registro, la página para crear tu cuenta", width: 264, height: 264 }),
+    h("p", { class: "muted small-note" }, "Con la cámara del celular, o entrá a ", h("b", {}, "taller.puaj.club"), "."));
+  show(h("div", { class: "auth" }, form, qr));
 }
 
 // Fase 1: la persona solo ve la bienvenida y la encuesta inicial
@@ -91,37 +105,30 @@ async function registroView() {
 async function homeView() {
   if (me.role !== "admin" && !courseActive) return registroView();
   const { modules, students } = await api("/api/modules");
-  const total = modules.reduce((a, m) => a + m.progress, 0) / (modules.length || 1);
+  const banner = !courseActive
+    ? h("a", { class: "card module warn", href: "#/panel" }, h("strong", {}, "Fase 1: solo registro y encuesta"), h("div", { class: "muted" }, "Los estudiantes todavía no ven el material ni las consignas. Lo que ves acá es la vista completa. Activá el curso desde el Panel."))
+    : [];
+  // Una sola clase: se muestra directamente, con el progreso del grupo arriba
+  if (modules.length === 1) return moduleView(modules[0].slug, { banner, students, overview: modules[0] });
   show(
     h("h1", {}, "Hola, " + me.name),
-    !courseActive ? h("a", { class: "card module warn", href: "#/panel" }, h("strong", {}, "Fase 1: solo registro y encuesta"), h("div", { class: "muted" }, "Los estudiantes todavía no ven el material ni las consignas. Lo que ves acá es la vista completa. Activá el curso desde el Panel.")) : [],
-    h("div", { class: "card" },
-      h("div", { class: "row between" }, h("strong", {}, "Progreso del grupo"), h("span", { class: "muted" }, students + " estudiantes")),
-      bar(total)),
-    modules.map((m) => {
-      const open = m.unlocked || me.role === "admin";
-      const body = [
-        h("div", { class: "row between" },
-          h("strong", {}, (open ? "" : "") + m.title),
-          h("span", { class: open ? "muted" : "lock" }, open ? `${m.finishedStudents} de ${students} terminaron` : `Se abre cuando ${m.needed} terminen el anterior`)),
-        bar(m.progress),
-        me.role === "admin" ? h("button", { class: "ghost", style: "margin-top:8px", onclick: async (e) => {
-          e.preventDefault();
-          await api(`/api/admin/modules/${m.slug}/open`, { open: !m.forcedOpen });
-          route();
-        } }, m.forcedOpen ? "Volver a bloquear" : "Abrir para todos") : [],
-      ];
-      return open ? h("a", { class: "card module", href: `#/m/${m.slug}` }, ...body) : h("div", { class: "card locked" }, ...body);
-    })
+    banner,
+    modules.map((m) => h("a", { class: "card module", href: `#/m/${m.slug}` },
+      h("div", { class: "row between" }, h("strong", {}, m.title), h("span", { class: "muted" }, m.closed ? "Cerrada (solo la ves vos)" : `${m.finishedStudents} de ${students} terminaron`)),
+      bar(m.progress)))
   );
 }
 
-async function moduleView(slug) {
+async function moduleView(slug, home) {
   const data = await api(`/api/modules/${slug}`);
   const prose = h("div", { class: "prose" });
   prose.innerHTML = data.html; // contenido del docente (archivos .md del repositorio), no de estudiantes
   show(
-    h("a", { href: "#/" }, "← Volver"),
+    home
+      ? [home.banner, h("div", { class: "card" },
+          h("div", { class: "row between" }, h("strong", {}, "Progreso del grupo"), h("span", { class: "muted" }, `${home.overview.finishedStudents} de ${home.students} terminaron`)),
+          bar(home.overview.progress))]
+      : h("a", { href: "#/" }, "← Volver"),
     prose,
     h("h2", {}, "Consignas"),
     data.tasks.map((t) => (t.kind === "form" ? intakeCard(t, data.intake) : t.kind === "site" ? siteCard(t) : taskCard(t)))
@@ -309,99 +316,102 @@ async function showcaseView() {
   );
 }
 
-// Campo de clave: oculta por defecto, con botones para mostrar y copiar
-function secretField(value) {
-  const input = h("input", { type: "password", value: value || "", readonly: "", autocomplete: "off", spellcheck: "false" });
-  const toggle = h("button", { type: "button", class: "ghost", onclick: () => {
-    const hidden = input.type === "password";
-    input.type = hidden ? "text" : "password";
-    toggle.textContent = hidden ? "Ocultar" : "Mostrar";
-  } }, "Mostrar");
-  const copy = h("button", { type: "button", class: "ghost", onclick: async () => {
-    try { await navigator.clipboard.writeText(input.value); copy.textContent = "¡Copiada!"; }
-    catch { input.type = "text"; input.select(); copy.textContent = "Seleccionada: Ctrl+C"; }
-    setTimeout(() => (copy.textContent = "Copiar"), 2000);
-  } }, "Copiar");
-  return h("div", { class: "row nowrap" }, input, toggle, copy);
+// Copia al portapapeles, con plan B si el navegador no lo permite
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch {
+    const ta = h("textarea", { style: "position:fixed;opacity:0" }, text);
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  }
 }
 
-async function profileView() {
-  const p = await api("/api/profile");
-  show(
-    h("a", { href: "#/" }, "← Volver"),
-    h("h1", {}, "Mi perfil"),
-    h("div", { class: "card" }, h("strong", {}, p.name), h("div", { class: "muted" }, p.email)),
-    // Solo si el docente asignó una clave y es visible (curso activo); si no, no se muestra nada de claves
-    p.apiKey ? h("div", { class: "card" },
-      h("strong", {}, "Mi clave de acceso a modelos de IA"),
-      h("p", { class: "muted" }, "Es como una contraseña con saldo. No la compartas ni la pegues en chats."),
-      secretField(p.apiKey)
-    ) : []
-  );
-}
-
-// Panel del docente: cada persona registrada y la clave que le asigna
+// Panel del docente: estado de la clase y cada persona registrada, con su celular para el grupo de WhatsApp
 async function adminPanelView() {
-  const { users } = await api("/api/admin/users");
-  const rows = users.map((u) => {
-    const err = h("span", { class: "error" });
-    const input = h("input", { type: "password", value: u.apiKey || "", placeholder: "Pegá la clave (sk-or-...)", autocomplete: "off", spellcheck: "false" });
-    const toggle = h("button", { type: "button", class: "ghost", onclick: () => {
-      const hidden = input.type === "password";
-      input.type = hidden ? "text" : "password";
-      toggle.textContent = hidden ? "Ocultar" : "Ver";
-    } }, "Ver");
-    const save = async (key, msg) => {
-      try { await api(`/api/admin/users/${u.id}/key`, { key }, "PUT"); err.textContent = ""; note.textContent = msg; }
-      catch (ex) { note.textContent = ""; err.textContent = ex.message; }
-    };
-    const note = h("span", { class: "done" }, u.apiKey ? "✓ Asignada" : "");
-    const form = h("form", { class: "row nowrap" }, input, toggle,
-      h("button", { type: "submit" }, "Guardar"),
-      h("button", { type: "button", class: "ghost", onclick: () => { input.value = ""; save("", "Clave quitada"); } }, "Quitar"));
-    form.addEventListener("submit", (e) => { e.preventDefault(); save(input.value, input.value.trim() ? "✓ Guardada" : "Clave quitada"); });
-    return h("div", { class: "card" },
-      h("div", { class: "row between" },
-        h("div", {}, h("strong", {}, u.name), u.role === "admin" ? h("span", { class: "muted" }, " (docente)") : [], h("div", { class: "muted" }, u.email)),
-        h("span", { class: u.intakeDone ? "done" : "muted" }, u.intakeDone ? "Encuesta ✓" : "Encuesta pendiente")),
-      form, h("div", {}, note, err));
-  });
-  const withKey = users.filter((u) => u.apiKey).length;
+  const { users, maxStudents } = await api("/api/admin/users");
   const students = users.filter((u) => u.role !== "admin");
   const surveyDone = students.filter((u) => u.intakeDone).length;
+  const withPhone = students.filter((u) => u.phone);
+  const published = students.filter((u) => u.hasSite).length;
+
+  const copyBtn = (label, build) => {
+    const b = h("button", { type: "button", class: "ghost", onclick: async () => {
+      const text = build();
+      b.textContent = !text ? "No hay datos" : (await copyText(text)) ? "¡Copiado!" : "No se pudo copiar";
+      setTimeout(() => (b.textContent = label), 2000);
+    } }, label);
+    return b;
+  };
 
   // Interruptor de fase
   const phaseNote = h("span", { class: "error" });
   const phaseBtn = h("button", { type: "button", onclick: async () => {
     const next = !courseActive;
     const ask = next
-      ? `¿Activar el curso? Los ${students.length} estudiantes van a ver el material, las consignas, el Showcase y su clave (si ya se la asignaste).`
-      : "¿Volver a la fase 1? Los estudiantes van a ver solo la encuesta; el material, el Showcase y las claves se ocultan. No se borra nada.";
+      ? `¿Activar la clase? Los ${students.length} estudiantes van a ver el material, las consignas y el Showcase.`
+      : "¿Volver a la fase 1? Los estudiantes van a ver solo la encuesta; el material y el Showcase se ocultan. No se borra nada.";
     if (!confirm(ask)) return;
     try {
       courseActive = (await api("/api/admin/state", { courseActive: next }, "PUT")).courseActive;
       adminPanelView();
     } catch (ex) { phaseNote.textContent = ex.message; }
-  } }, courseActive ? "Volver a la fase 1" : "Activar el curso");
+  } }, courseActive ? "Volver a la fase 1" : "Activar la clase");
   if (courseActive) phaseBtn.classList.add("ghost");
   const phaseCard = h("div", { class: "card " + (courseActive ? "" : "warn") },
     h("div", { class: "row between" },
       h("div", {},
-        h("strong", {}, courseActive ? "Fase 2: curso activo" : "Fase 1: registro y encuesta"),
+        h("strong", {}, courseActive ? "Fase 2: clase activa" : "Fase 1: registro y encuesta"),
         h("div", { class: "muted" }, courseActive
-          ? "Los estudiantes ven el material, las consignas, el Showcase y su clave."
+          ? "Los estudiantes ven el material, las consignas y el Showcase."
           : "Los estudiantes solo pueden registrarse y completar la encuesta. Vos ves todo.")),
       phaseBtn),
-    h("p", { class: "muted" }, `${students.length} estudiantes · ${surveyDone} con encuesta · ${withKey} con clave asignada. `,
+    h("p", { class: "muted" }, `${students.length} de ${maxStudents} lugares · ${surveyDone} con encuesta · ${published} con página publicada. `,
       h("a", { href: "#/encuesta" }, "Ver el resumen de la encuesta"), " · ", h("a", { href: "#/showcase" }, "Ver el Showcase")),
     phaseNote);
+
+  // Contactos para armar el grupo de WhatsApp
+  const contactCard = h("div", { class: "card" },
+    h("strong", {}, "Grupo de WhatsApp"),
+    h("p", { class: "muted" }, `${withPhone.length} de ${students.length} dejaron su celular. Los números los ves solo vos.`),
+    h("div", { class: "row" },
+      copyBtn("Copiar celulares", () => withPhone.map((u) => `${u.name}: ${u.phone}`).join("\n")),
+      copyBtn("Copiar mails", () => students.map((u) => u.email).join(", "))));
+
+  const rows = users.map((u) => h("div", { class: "card" },
+    h("div", { class: "row between" },
+      h("div", {},
+        h("strong", {}, u.name), u.role === "admin" ? h("span", { class: "muted" }, " (docente)") : [],
+        h("div", { class: "muted" }, u.email),
+        h("div", { class: "muted" }, u.phone ? u.phone : "Sin celular")),
+      h("div", { class: "col", style: "align-items:flex-end; gap:2px" },
+        h("span", { class: u.intakeDone ? "done" : "muted" }, u.intakeDone ? "Encuesta ✓" : "Encuesta pendiente"),
+        h("span", { class: u.hasSite ? "done" : "muted" }, u.hasSite ? "Página ✓" : "Sin página")))));
+
+  // Clases abiertas o cerradas para los estudiantes
+  const { modules: allModules } = await api("/api/modules");
+  const classRows = allModules.map((m) => {
+    const note = h("span", { class: "error" });
+    const btn = h("button", { type: "button", class: m.closed ? "" : "ghost", onclick: async () => {
+      try { await api(`/api/admin/modules/${m.slug}/closed`, { closed: !m.closed }, "PUT"); adminPanelView(); }
+      catch (ex) { note.textContent = ex.message; }
+    } }, m.closed ? "Abrir" : "Cerrar");
+    return h("div", { class: "row between" },
+      h("div", {}, h("strong", {}, m.title), h("div", { class: m.closed ? "muted" : "done" }, m.closed ? "Cerrada: los estudiantes no la ven" : "Abierta"), note),
+      btn);
+  });
+  const classesCard = h("div", { class: "card" }, h("strong", {}, "Clases y material"), classRows);
 
   show(
     h("a", { href: "#/" }, "← Volver"),
     h("h1", {}, "Panel del docente"),
     phaseCard,
+    classesCard,
+    contactCard,
     h("h2", {}, "Personas registradas"),
-    h("p", { class: "muted" }, "La clave aparece en el perfil de cada estudiante cuando el curso está activo."),
+    students.length ? [] : h("p", { class: "muted" }, "Todavía no se registró nadie."),
     rows
   );
 }
@@ -411,10 +421,9 @@ async function route() {
   if (!me) return authView();
   try {
     const m = location.hash.match(/^#\/m\/([\w-]+)/);
-    if (me.role !== "admin" && !courseActive && location.hash !== "#/perfil") await registroView();
+    if (me.role !== "admin" && !courseActive) await registroView();
     else if (m) await moduleView(m[1]);
     else if (location.hash === "#/showcase") await showcaseView();
-    else if (location.hash === "#/perfil") await profileView();
     else if (location.hash === "#/panel" && me.role === "admin") await adminPanelView();
     else if (location.hash === "#/encuesta" && me.role === "admin") await intakeAdminView();
     else await homeView();
