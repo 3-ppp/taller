@@ -101,5 +101,45 @@
         "Si algo no salió, contá qué pasó: es igual de valioso."
       ]
     }
+  ],
+  "05-clase-2-del-chat-al-agente": [
+    {
+      "key": "e5-usuario",
+      "title": "Tu usuario de GitHub y tu agente",
+      "kind": "text",
+      "steps": [
+        "Creá tu cuenta gratis en github.com si todavía no la tenés.",
+        "Escribí acá tu usuario de GitHub (en minúsculas) y qué vas a usar: Antigravity, Codex, Claude Code u otro agente, o \"solo navegador\" si no pudiste instalar nada.",
+        "Ejemplo: maria-lopez, Antigravity"
+      ]
+    },
+    {
+      "key": "e5-datos",
+      "title": "Tus datos en un .json",
+      "kind": "text",
+      "steps": [
+        "Pedile a tu agente que guarde los datos de tu proyecto en un archivo datos.json y que tu página los use.",
+        "Pegá acá los primeros 3 o 4 registros de tu datos.json.",
+        "Contá en una línea qué hace tu página con esos datos (mostrarlos, buscar, filtrar, calcular, agregar…)."
+      ]
+    },
+    {
+      "key": "e5-pr",
+      "title": "Tu pull request",
+      "kind": "link",
+      "steps": [
+        "Seguí el Camino A o el Camino B para sumar tu carpeta al repositorio.",
+        "Cuando abras el pull request, copiá su dirección (empieza con https://github.com/3-ppp/lab/pull/) y pegala acá.",
+        "Después mirá lab.puaj.club: tu cuadrado tiene que aparecer en el mapa."
+      ]
+    },
+    {
+      "key": "e5-reflexion",
+      "title": "Qué hizo el agente que un chat no puede",
+      "kind": "text",
+      "steps": [
+        "Pensá en lo que viste hoy. Contá en pocas líneas qué hizo el agente por tu cuenta (leer, escribir, probar, subir) y en qué momento tuviste que decidir o corregir vos."
+      ]
+    }
   ]
 }
