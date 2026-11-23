@@ -136,3 +136,6 @@ table { font-family: 'Inter', Arial, sans-serif; font-size: 32px; color: #101216
 
 .strip .step { color: #7b95ff; }
 .dark .strip .step { color: #f4f6ff; }
+
+/* Bloques de código (Clase 2) */
+.code { background: #101216; color: #e9ebef; font-family: 'JetBrains Mono', 'Courier New', monospace; font-size: 30px; line-height: 1.5; padding: 28px 36px; white-space: pre; }

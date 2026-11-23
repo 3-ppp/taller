@@ -1,0 +1,26 @@
+<section id="json" data-transition="fade">
+<div class="head">
+<p class="kicker">Anatomía de un .json</p>
+<h2>Registros y campos</h2>
+</div>
+<div class="row stretch fill">
+<div class="card rise" style="--i:0">
+<div class="code">[
+  {
+    "id": 1,
+    "titulo": "Billiken",
+    "anio": 1985,
+    "precio": 3500
+  },
+  { "id": 2, "titulo": "Anteojito" }
+]</div>
+</div>
+<div class="col" style="flex:1; justify-content:center; gap:28px">
+<div class="strip rise" style="--i:1"><p class="mono">[ ]</p><p>Una lista de registros</p></div>
+<div class="strip rise" style="--i:2"><p class="mono">{ }</p><p>Cada registro es un elemento</p></div>
+<div class="strip rise" style="--i:3"><p class="mono">"anio": 1985</p><p>Cada campo es un dato suyo</p></div>
+</div>
+</div>
+<div class="foot"><p class="ft">Curso de IA · Clase 2</p><p class="ft pg"></p></div>
+<aside>Registro = una revista. Campo = el título, el año, el precio. Reglas del formato: comillas dobles, comas entre elementos, ninguna coma después del último, sin comentarios. Si falta una coma, la página no carga: es el error más común y el agente lo arregla.</aside>
+</section>

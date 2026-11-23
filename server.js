@@ -630,9 +630,10 @@ app.use(
   "/presentacion",
   (req, res, next) => {
     if (req.user?.role === "admin") return next();
-    const m = req.path.match(/^\/slides\/([\w.-]+\.html)$/);
+    // Slides de cualquier clase: /slides/<id>.html (Clase 1) o /clase-N/slides/<id>.html
+    const m = req.path.match(/^(?:\/(clase-[a-z0-9-]{1,20}))?\/slides\/([\w.-]+\.html)$/);
     if (!m) return next();
-    fs.readFile(path.join(__dirname, "presentacion", "slides", m[1]), "utf8")
+    fs.readFile(path.join(__dirname, "presentacion", m[1] || "", "slides", m[2]), "utf8")
       .then((html) => res.set("Cache-Control", "public, no-cache").type("html").send(html.replace(/<aside[\s\S]*?<\/aside>/gi, "")))
       .catch(() => next());
   },

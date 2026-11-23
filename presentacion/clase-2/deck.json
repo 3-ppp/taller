@@ -1,0 +1,85 @@
+{
+  "v": 5,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-23T12:00:00Z"
+  },
+  "lists": "css",
+  "format": {
+    "v": 1,
+    "shared": [
+      "project/deck.css"
+    ]
+  },
+  "title": "Clase 2: del chat al agente",
+  "cover": "cover",
+  "order": [
+    "cover",
+    "repaso",
+    "hoy",
+    "p1",
+    "chat-agente",
+    "ciclo",
+    "herramientas",
+    "aprobar",
+    "p2",
+    "vocabulario",
+    "flujo",
+    "reglas",
+    "robot",
+    "p3",
+    "datos-cara",
+    "json",
+    "bases",
+    "memoria",
+    "limites",
+    "p4",
+    "ejercicio",
+    "pedido",
+    "camino-b",
+    "cuidado",
+    "extra-api",
+    "cierre"
+  ],
+  "sections": {
+    "intro": {
+      "description": "Apertura, repaso de la Clase 1 y el plan de hoy.",
+      "start": "cover"
+    },
+    "agente": {
+      "description": "El agente: qué hace distinto a un chat, cómo trabaja y por qué vos aprobás.",
+      "start": "p1"
+    },
+    "github": {
+      "description": "Repositorio y GitHub: vocabulario, el camino de tu proyecto y el robot.",
+      "start": "p2"
+    },
+    "datos": {
+      "description": "Datos: un archivo JSON como base de datos, registros y campos, y sus límites.",
+      "start": "p3"
+    },
+    "practica": {
+      "description": "Práctica: el pedido, el camino sin agente, cuidados y el extra de la API.",
+      "start": "p4"
+    },
+    "cierre": {
+      "description": "Cierre.",
+      "start": "cierre"
+    }
+  },
+  "faces": {
+    "space-grotesk": {
+      "family": "Space Grotesk",
+      "href": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap"
+    },
+    "inter": {
+      "family": "Inter",
+      "href": "https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap"
+    },
+    "jetbrains-mono": {
+      "family": "JetBrains Mono",
+      "href": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap"
+    }
+  },
+  "designSystems": []
+}

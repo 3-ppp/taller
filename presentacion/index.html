@@ -9,7 +9,7 @@
     Visor de las slides del docente. Las slides viven en esta carpeta:
       deck.json  (orden y tipografías) · deck.css (estilos compartidos) · slides/<id>.html (una por slide)
     Para cambiar una slide se edita su archivo; para reordenar, la lista "order" de deck.json.
-    El servidor solo entrega /presentacion al docente.
+    La presentación es pública, pero las notas del docente (<aside>) solo se entregan con sesión de docente.
   -->
   <style>
     /* Valores por defecto del formato de slides (lienzo fijo de 1920×1080) */
@@ -68,6 +68,9 @@
       Search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5"/>',
       Users: '<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a7 7 0 0 1 14 0v1"/><path d="M16 4.2a4 4 0 0 1 0 7.6"/><path d="M22 21v-1a7 7 0 0 0-4-6.3"/>',
     };
+    // /presentacion/ abre la Clase 1; /presentacion/?clase=2 abre la carpeta clase-2/ (mismo deck.css)
+    const claseParam = new URLSearchParams(location.search).get("clase") || "";
+    const BASE = /^[a-z0-9-]{1,20}$/.test(claseParam) ? "/presentacion/clase-" + claseParam : "/presentacion";
     const stage = document.getElementById("stage");
     const $ = (id) => document.getElementById(id);
     let slides = [], current = 0;
@@ -104,14 +107,14 @@
     }
 
     async function start() {
-      const deck = await fetch("/presentacion/deck.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+      const deck = await fetch(BASE + "/deck.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
       for (const face of Object.values(deck.faces || {})) {
         if (!face.href) continue;
         const link = document.createElement("link");
         link.rel = "stylesheet"; link.href = face.href;
         document.head.append(link);
       }
-      const html = await Promise.all(deck.order.map((id) => fetch(`/presentacion/slides/${id}.html`).then((r) => r.text())));
+      const html = await Promise.all(deck.order.map((id) => fetch(`${BASE}/slides/${id}.html`).then((r) => r.text())));
       stage.innerHTML = html.join("\n"); // contenido del docente, servido solo al docente
       slides = [...stage.querySelectorAll(":scope > section")];
       slides.forEach((s, n) => s.querySelectorAll(".pg").forEach((p) => (p.textContent = n + 1)));
@@ -146,7 +149,7 @@
     $("btn-full").onclick = toggleFull;
     $("btn-exit").onclick = () => (location.href = "/");
 
-    start().catch(() => { $("msg").textContent = "No se pudo cargar la presentación. Iniciá sesión como docente en la app y volvé a abrir esta página."; });
+    start().catch(() => { $("msg").textContent = "No se pudo cargar la presentación. Recargá la página."; });
   </script>
 </body>
 </html>
