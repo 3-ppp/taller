@@ -141,8 +141,6 @@
       else if (k === "n" || k === "N") toggleNotes();
       else if (k === "f" || k === "F") toggleFull();
     });
-    // Clic en la slide: mitad derecha avanza, mitad izquierda retrocede
-    stage.addEventListener("click", (e) => show(current + (e.clientX > innerWidth / 2 ? 1 : -1)));
     $("prev").onclick = () => show(current - 1);
     $("next").onclick = () => show(current + 1);
     $("btn-notes").onclick = toggleNotes;
