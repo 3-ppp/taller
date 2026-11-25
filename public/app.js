@@ -38,7 +38,8 @@ function renderNav() {
   if (!me) return;
   $nav.append(h("span", { class: "muted" }, me.name));
   if (me.role === "admin" || courseActive) $nav.append(h("a", { href: "#/showcase" }, "Showcase"));
-  if (me.role === "admin") $nav.append(h("a", { href: "#/panel" }, "Panel"), h("a", { href: "#/encuesta" }, "Encuesta"), h("a", { href: "/presentacion", target: "_blank" }, "Slides 1"), h("a", { href: "/presentacion/?clase=2", target: "_blank" }, "Slides 2"), h("a", { href: "/clase.html", target: "_blank" }, "Pantalla de clase"));
+  $nav.append(h("a", { href: "/presentacion/?clase=2", target: "_blank" }, "Slides 2"));
+  if (me.role === "admin") $nav.append(h("a", { href: "#/panel" }, "Panel"), h("a", { href: "#/encuesta" }, "Encuesta"), h("a", { href: "/presentacion", target: "_blank" }, "Slides 1"), h("a", { href: "/clase.html", target: "_blank" }, "Pantalla de clase"));
   $nav.append(h("button", { class: "ghost", onclick: async () => { await api("/api/logout", {}); me = null; route(); } }, "Salir"));
 }
 

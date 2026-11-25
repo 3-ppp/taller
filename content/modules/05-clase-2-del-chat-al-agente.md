@@ -32,6 +32,7 @@ Un **agente de código** es un asistente que trabaja directamente sobre una carp
 3. **Le sumás datos** a tu proyecto: los guardás en un archivo `datos.json` y tu página los usa (ver la sección de abajo).
 4. **Abrís un pull request** (una propuesta de cambio) para sumar tu carpeta al repositorio.
 5. **Mirás el mapa:** tu cuadrado aparece, y late cada vez que cambiás algo.
+6. **Trabajás sobre el proyecto de otra persona** (segunda parte): elegís un proyecto del mapa, lo leés y le proponés una mejora con otro pull request. Está explicado más abajo.
 
 ## Datos: tu proyecto con un archivo .json
 
@@ -99,9 +100,20 @@ Un pedido de ejemplo:
 4. Repetí con `estudiantes/tu-usuario/proyecto.json` (copiá el de la carpeta `_plantilla` y cambiá los textos).
 5. GitHub te va a ofrecer crear un **fork** y un **pull request**: aceptá y completá el título.
 
+## Segunda parte: mejorá el proyecto de un compañero
+
+Leer y mejorar código ajeno es parte central de programar. Elegí un proyecto del [mapa](https://lab.puaj.club), pedile a tu agente que lo lea y te explique cómo funciona, y proponé **una mejora concreta** (un filtro, un arreglo, un detalle visual).
+
+1. Hacé el cambio **solo dentro de la carpeta de esa persona** (`estudiantes/<su-usuario>/`), sin tocar la tuya, y abrí un pull request.
+2. El robot avisa a la dueña o dueño del proyecto. Cuando recibas un aviso, mirá **Files changed** y, si te gusta, comentá `/aprobar`: se incorpora solo.
+3. Si el autor sube cambios nuevos después de que lo viste, hay que volver a aprobar.
+4. Si preferís no pedir permiso, copiá el proyecto a tu carpeta y mejoralo ahí.
+
+Para agentes: aclarale que querés colaborar en el proyecto de otra persona, si no, va a intentar tocar solo tu carpeta.
+
 ## Reglas del repositorio
 
-- **Solo tocás tu carpeta.** Un robot revisa cada pull request: si cambia algo fuera de `estudiantes/<tu-usuario>/`, lo rechaza y te explica por qué. Si solo tocás tu carpeta, se incorpora solo en un minuto.
+- **Tu carpeta es tuya.** Un robot revisa cada pull request. Si solo toca tu carpeta, se incorpora solo en un minuto. Si toca la carpeta de otra persona (una sola), se incorpora cuando esa persona lo aprueba con `/aprobar`. Cualquier otra cosa la rechaza y te explica por qué.
 - **Todo es público.** No subas datos personales, contraseñas, claves de API ni fotos de otras personas. Cualquiera puede ver y copiar lo que subas.
 - **Tu proyecto corre aislado:** no puede guardar datos entre visitas ni conectarse a un servidor propio. Hacé que funcione todo en memoria.
 - **Sin sorpresas:** nada ofensivo ni engañoso.
