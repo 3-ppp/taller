@@ -3,14 +3,12 @@ const $nav = document.getElementById("nav");
 let me = null;
 let courseActive = false; // fase 2 activada por el docente
 let featuresActive = false; // etapa de creación de features (Clase 3)
-let clase3Open = false;
 let features = [];
 async function loadMe() {
   const d = await api("/api/me");
   me = d.user;
   courseActive = Boolean(d.courseActive);
   featuresActive = Boolean(d.featuresActive);
-  clase3Open = Boolean(d.clase3Open);
   features = me && (me.role === "admin" || (courseActive && featuresActive))
     ? (await api("/api/features").catch(() => ({ features: [] }))).features
     : [];
@@ -42,6 +40,33 @@ function h(tag, attrs = {}, ...kids) {
 const pct = (x) => Math.round(x * 100) + "%";
 const bar = (x) => h("div", { class: "bar" }, Object.assign(h("i"), { style: `width:${pct(x)}` }));
 
+// Menú desplegable con las slides de cada clase (públicas)
+function slidesMenu() {
+  const menu = h("details", { class: "menu" });
+  const link = (label, href) => h("a", { href, target: "_blank", onclick: () => { menu.open = false; } }, label);
+  menu.append(
+    h("summary", {}, "Slides"),
+    h("div", { class: "menu-list" },
+      link("Clase 1", "/presentacion/"),
+      link("Clase 2", "/presentacion/?clase=2"),
+      link("Clase 3", "/presentacion/?clase=3")));
+  // Si al abrirse se sale por la derecha (celular con la barra llena), se alinea al otro lado
+  menu.addEventListener("toggle", () => {
+    const list = menu.lastChild;
+    list.style.left = list.style.right = "";
+    if (menu.open && list.getBoundingClientRect().right > innerWidth) { list.style.left = "auto"; list.style.right = "0"; }
+  });
+  return menu;
+}
+// El menú se cierra al hacer clic afuera o con Escape
+document.addEventListener("click", (e) => {
+  for (const m of document.querySelectorAll("details.menu[open]")) if (!m.contains(e.target)) m.open = false;
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  for (const m of document.querySelectorAll("details.menu[open]")) { m.open = false; m.querySelector("summary").focus(); }
+});
+
 function renderNav() {
   $nav.replaceChildren();
   if (!me) return;
@@ -55,12 +80,9 @@ function renderNav() {
       }
     }
   }
-  $nav.append(h("a", { href: "/presentacion/?clase=2", target: "_blank" }, "Slides 2"));
-  if (me.role === "admin" || (courseActive && clase3Open)) {
-    $nav.append(h("a", { href: "/presentacion/?clase=3", target: "_blank" }, "Slides 3"));
-  }
-  if (me.role === "admin") $nav.append(h("a", { href: "#/panel" }, "Panel"), h("a", { href: "#/encuesta" }, "Encuesta"), h("a", { href: "/presentacion", target: "_blank" }, "Slides 1"), h("a", { href: "/clase.html", target: "_blank" }, "Pantalla de clase"));
-  $nav.append(h("button", { class: "ghost", onclick: async () => { await api("/api/logout", {}); me = null; featuresActive = false; clase3Open = false; features = []; route(); } }, "Salir"));
+  $nav.append(slidesMenu());
+  if (me.role === "admin") $nav.append(h("a", { href: "#/panel" }, "Panel"), h("a", { href: "#/encuesta" }, "Encuesta"), h("a", { href: "/clase.html", target: "_blank" }, "Pantalla de clase"));
+  $nav.append(h("button", { class: "ghost", onclick: async () => { await api("/api/logout", {}); me = null; featuresActive = false; features = []; route(); } }, "Salir"));
 }
 
 function authView() {
@@ -387,7 +409,6 @@ async function adminPanelView() {
   featuresActive = Boolean(state.featuresActive);
   features = featData.features || [];
   const clase3Mod = allModules.find((m) => m.slug === "06-clase-3-app-en-equipo");
-  clase3Open = clase3Mod ? !clase3Mod.closed : false;
   renderNav();
 
   const students = users.filter((u) => u.role !== "admin");
