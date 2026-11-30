@@ -1,0 +1,79 @@
+{
+  "v": 5,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-30T12:00:00Z"
+  },
+  "lists": "css",
+  "format": {
+    "v": 1,
+    "shared": [
+      "project/deck.css"
+    ]
+  },
+  "title": "Clase 3: una app real, en equipo",
+  "cover": "cover",
+  "order": [
+    "cover",
+    "viaje",
+    "hoy",
+    "p1",
+    "capas",
+    "sql",
+    "contrato",
+    "vps",
+    "p2",
+    "roles",
+    "carpeta",
+    "features",
+    "flujo",
+    "seguridad",
+    "p3",
+    "activar",
+    "local",
+    "sprint",
+    "pedido-a",
+    "pedido-b",
+    "p4",
+    "demo",
+    "seguir",
+    "cierre"
+  ],
+  "sections": {
+    "intro": {
+      "description": "Apertura: de dónde venimos y el desafío de construir juntos una app real.",
+      "start": "cover"
+    },
+    "arquitectura": {
+      "description": "Las 4 capas de una app completa, SQL con relaciones, contrato de API y la revelación de la VPS.",
+      "start": "p1"
+    },
+    "equipo": {
+      "description": "Cómo trabajar 10 personas en paralelo sin pisarse: roles A/B, carpetas, las 5 features y seguridad.",
+      "start": "p2"
+    },
+    "sprint": {
+      "description": "Entorno local con PGlite, cronograma del sprint y pedidos listos para los agentes.",
+      "start": "p3"
+    },
+    "cierre": {
+      "description": "Despliegue en vivo, prueba colectiva, cómo seguir después del curso y cierre.",
+      "start": "p4"
+    }
+  },
+  "faces": {
+    "space-grotesk": {
+      "family": "Space Grotesk",
+      "href": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap"
+    },
+    "inter": {
+      "family": "Inter",
+      "href": "https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap"
+    },
+    "jetbrains-mono": {
+      "family": "JetBrains Mono",
+      "href": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap"
+    }
+  },
+  "designSystems": []
+}

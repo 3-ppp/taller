@@ -4,25 +4,24 @@
 // Showcase). Las claves de API por estudiante y el desbloqueo por módulos se quitaron para esta primera clase:
 // están en el historial de git (commit a53749c) por si se retoman.
 import express from "express";
-import pg from "pg";
 import { marked } from "marked";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { db as pool } from "./db.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === "production";
-const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "").toLowerCase();
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || (pool.isLocal ? "docente@taller.local" : "")).toLowerCase();
 // Registro abierto a cualquiera que tenga el link. Este tope solo evita que alguien llene la base con cuentas falsas:
 // con la clase abierta se espera mucha menos gente. Se cambia con la variable MAX_STUDENTS.
 const MAX_STUDENTS = Number(process.env.MAX_STUDENTS || 60);
 const SESSION_DAYS = 30;
-
-const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL || "postgres://curso:curso@localhost:5432/curso",
-});
+const FEATURES_DIR = path.join(__dirname, "features");
+const FEATURE_ID_RE = /^[a-z0-9_-]{1,30}$/;
+const LAB_API_URL = (process.env.LAB_API_URL || "https://lab.puaj.club").replace(/\/$/, "");
 
 const INTAKE = JSON.parse(await fs.readFile(path.join(__dirname, "content", "intake.json"), "utf8"));
 
@@ -55,17 +54,19 @@ function cleanIntake(raw) {
 
 // ---------- Base de datos ----------
 async function initDb() {
-  for (let i = 0; i < 30; i++) {
-    try {
-      await pool.query("select 1");
-      break;
-    } catch (e) {
-      if (i === 29) throw e;
-      console.log("Esperando a la base de datos...");
-      await new Promise((r) => setTimeout(r, 2000));
+  if (!pool.isLocal) {
+    for (let i = 0; i < 30; i++) {
+      try {
+        await pool.query("select 1");
+        break;
+      } catch (e) {
+        if (i === 29) throw e;
+        console.log("Esperando a la base de datos...");
+        await new Promise((r) => setTimeout(r, 2000));
+      }
     }
   }
-  await pool.query(`
+  await pool.exec(`
     create table if not exists users (
       id serial primary key,
       name text not null,
@@ -76,6 +77,7 @@ async function initDb() {
     );
     create table if not exists settings (key text primary key, value text not null);
     insert into settings (key, value) values ('course_active', 'false') on conflict (key) do nothing;
+    insert into settings (key, value) values ('features_active', 'false') on conflict (key) do nothing;
     insert into settings (key, value) values ('closed_modules', '[]') on conflict (key) do nothing;
     alter table users add column if not exists phone text;
     create table if not exists sessions (
@@ -97,6 +99,7 @@ async function initDb() {
       kind text not null default 'text',
       steps jsonb not null default '[]'
     );
+    alter table tasks add column if not exists requires_features boolean not null default false;
     create table if not exists sites (
       id serial primary key,
       user_id int not null unique references users(id) on delete cascade,
@@ -119,6 +122,30 @@ async function initDb() {
     );
   `);
   await seedContent();
+  await seedDevData();
+}
+
+// Datos de prueba para desarrollo local (solo cuando la base arranca vacía con PGlite o SEED_DEMO=1)
+async function seedDevData() {
+  if (!pool.isLocal && process.env.SEED_DEMO !== "1") return;
+  const { rows } = await pool.query("select count(*)::int n from users");
+  if (rows[0].n > 0) return;
+  const demoUsers = [
+    ["Pedro (docente)", "docente@taller.local", "admin"],
+    ["Ana", "ana@taller.local", "student"],
+    ["Juan", "juan@taller.local", "student"],
+  ];
+  for (const [name, email, role] of demoUsers) {
+    await pool.query(
+      `insert into users (name, email, password_hash, role) values ($1,$2,$3,$4) on conflict (email) do nothing`,
+      [name, email, hashPassword("curso1234"), role]
+    );
+  }
+  await pool.query("update settings set value='true' where key in ('course_active', 'features_active')");
+  console.log("Base local inicializada con usuarios de prueba (clave: curso1234):");
+  console.log("  - docente@taller.local (docente)");
+  console.log("  - ana@taller.local (estudiante)");
+  console.log("  - juan@taller.local (estudiante)");
 }
 
 // Lee content/ y lo sincroniza con la base. Editar los .md y reiniciar actualiza el material.
@@ -141,9 +168,9 @@ async function seedContent() {
     );
     for (const [j, t] of (tasks[slug] || []).entries()) {
       await pool.query(
-        `insert into tasks (key, module_slug, position, title, kind, steps) values ($1,$2,$3,$4,$5,$6)
-         on conflict (key) do update set module_slug=$2, position=$3, title=$4, kind=$5, steps=$6`,
-        [t.key, slug, j, t.title, t.kind || "text", JSON.stringify(t.steps || [])]
+        `insert into tasks (key, module_slug, position, title, kind, steps, requires_features) values ($1,$2,$3,$4,$5,$6,$7)
+         on conflict (key) do update set module_slug=$2, position=$3, title=$4, kind=$5, steps=$6, requires_features=$7`,
+        [t.key, slug, j, t.title, t.kind || "text", JSON.stringify(t.steps || []), Boolean(t.requiresFeatures)]
       );
     }
   }
@@ -342,6 +369,10 @@ async function isCourseActive() {
   const { rows } = await pool.query("select value from settings where key='course_active'");
   return rows[0]?.value === "true";
 }
+async function isFeaturesActive() {
+  const { rows } = await pool.query("select value from settings where key='features_active'");
+  return rows[0]?.value === "true";
+}
 // Clases cerradas: el docente las cierra/abre desde el panel. Un estudiante no las ve ni puede entregar en ellas.
 async function closedModules() {
   const { rows } = await pool.query("select value from settings where key='closed_modules'");
@@ -351,14 +382,33 @@ const needCourse = wrap(async (req, res, next) => {
   if (req.user?.role === "admin" || (await isCourseActive())) return next();
   res.status(403).json({ error: "El curso todavía no está activo", phase: "registro" });
 });
+const needFeatures = wrap(async (req, res, next) => {
+  if (req.user?.role === "admin" || (await isFeaturesActive())) return next();
+  res.status(403).json({ error: "La etapa de creación de features todavía no está activa", phase: "features_locked" });
+});
 
-app.get("/api/me", wrap(async (req, res) => res.json({ user: req.user, courseActive: await isCourseActive() })));
+app.get("/api/me", wrap(async (req, res) => {
+  const closed = await closedModules();
+  res.json({
+    user: req.user,
+    courseActive: await isCourseActive(),
+    featuresActive: await isFeaturesActive(),
+    clase3Open: !closed.includes("06-clase-3-app-en-equipo"),
+  });
+}));
 
-app.get("/api/admin/state", needAdmin, wrap(async (req, res) => res.json({ courseActive: await isCourseActive() })));
+app.get("/api/admin/state", needAdmin, wrap(async (req, res) => res.json({
+  courseActive: await isCourseActive(),
+  featuresActive: await isFeaturesActive(),
+})));
 app.put("/api/admin/state", needAdmin, wrap(async (req, res) => {
-  const active = req.body?.courseActive === true;
-  await pool.query("update settings set value=$1 where key='course_active'", [String(active)]);
-  res.json({ courseActive: active });
+  if (typeof req.body?.courseActive === "boolean") {
+    await pool.query("update settings set value=$1 where key='course_active'", [String(req.body.courseActive)]);
+  }
+  if (typeof req.body?.featuresActive === "boolean") {
+    await pool.query("update settings set value=$1 where key='features_active'", [String(req.body.featuresActive)]);
+  }
+  res.json({ courseActive: await isCourseActive(), featuresActive: await isFeaturesActive() });
 }));
 
 app.put("/api/admin/modules/:slug/closed", needAdmin, wrap(async (req, res) => {
@@ -421,17 +471,29 @@ app.get("/api/modules/:slug", needUser, needCourse, wrap(async (req, res) => {
     return res.status(404).json({ error: "No existe" });
   const { rows } = await pool.query("select title, body_md from modules where slug=$1", [req.params.slug]);
   const { rows: tasks } = await pool.query(
-    `select t.key, t.title, t.kind, t.steps, s.content as submission
+    `select t.key, t.title, t.kind, t.steps, t.requires_features, s.content as submission
      from tasks t left join submissions s on s.task_key=t.key and s.user_id=$2
      where t.module_slug=$1 order by t.position`,
     [req.params.slug, req.user.id]
   );
   const intake = tasks.some((t) => t.kind === "form") ? INTAKE : undefined;
-  res.json({ title: rows[0].title, html: marked.parse(rows[0].body_md), tasks, intake });
+  res.json({
+    title: rows[0].title,
+    html: marked.parse(rows[0].body_md),
+    tasks: tasks.map((t) => ({
+      key: t.key,
+      title: t.title,
+      kind: t.kind,
+      steps: t.steps,
+      requiresFeatures: Boolean(t.requires_features),
+      submission: t.submission,
+    })),
+    intake,
+  });
 }));
 
 app.post("/api/tasks/:key/submit", needUser, wrap(async (req, res) => {
-  const { rows } = await pool.query("select key, kind, title, module_slug from tasks where key=$1", [req.params.key]);
+  const { rows } = await pool.query("select key, kind, title, module_slug, requires_features from tasks where key=$1", [req.params.key]);
   const task = rows[0];
   if (!task) return res.status(404).json({ error: "No existe la consigna" });
   if (task.kind !== "form") {
@@ -441,6 +503,8 @@ app.post("/api/tasks/:key/submit", needUser, wrap(async (req, res) => {
   if (task.kind === "site") return res.status(400).json({ error: "Esta consigna se entrega subiendo los archivos de tu página" });
   if (task.kind !== "form" && req.user.role !== "admin" && !(await isCourseActive()))
     return res.status(403).json({ error: "El curso todavía no está activo" });
+  if (task.requires_features && req.user.role !== "admin" && !(await isFeaturesActive()))
+    return res.status(403).json({ error: "La etapa de creación de features todavía no está activa" });
   let content;
   if (task.kind === "form") {
     try {
@@ -640,6 +704,119 @@ app.use(
   express.static(path.join(__dirname, "presentacion"), { setHeaders: (res) => res.setHeader("Cache-Control", "private, no-cache") })
 );
 
+// ---------- Features enchufables (features/*/) ----------
+let loadedFeatures = [];
+
+async function fileExists(p) {
+  try { return (await fs.stat(p)).isFile(); } catch { return false; }
+}
+
+async function loadFeatures() {
+  let entries = [];
+  try {
+    entries = await fs.readdir(FEATURES_DIR, { withFileTypes: true });
+  } catch {
+    loadedFeatures = [];
+    return;
+  }
+  const list = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !FEATURE_ID_RE.test(entry.name)) continue;
+    const dir = path.join(FEATURES_DIR, entry.name);
+    let manifest;
+    try {
+      manifest = JSON.parse(await fs.readFile(path.join(dir, "manifest.json"), "utf8"));
+    } catch {
+      continue;
+    }
+    const id = entry.name;
+    if (!manifest || typeof manifest.title !== "string") continue;
+    if (manifest.devOnly && !pool.isLocal && process.env.SHOW_EXAMPLE_FEATURE !== "1") continue;
+
+    const meta = {
+      id,
+      title: String(manifest.title).slice(0, 80),
+      navLabel: String(manifest.navLabel || manifest.title).slice(0, 30),
+      description: String(manifest.description || "").slice(0, 240),
+      order: Number.isFinite(Number(manifest.order)) ? Number(manifest.order) : 50,
+      hasApi: false,
+      error: false,
+    };
+
+    try {
+      const schemaPath = path.join(dir, "schema.sql");
+      if (await fileExists(schemaPath)) {
+        const sql = await fs.readFile(schemaPath, "utf8");
+        if (sql.trim()) await pool.exec(sql);
+      }
+      const routesPath = path.join(dir, "routes.js");
+      if (await fileExists(routesPath)) {
+        const mod = await import(pathToFileURL(routesPath).href);
+        if (typeof mod.default !== "function") {
+          throw new Error(`features/${id}/routes.js debe exportar una función por defecto (export default function ...)`);
+        }
+        const router = express.Router();
+        await mod.default({
+          router,
+          db: pool,
+          needUser,
+          needAdmin,
+          needCourse,
+          broadcast,
+          wrap,
+          labUrl: LAB_API_URL,
+        });
+        app.use(`/api/f/${id}`, needUser, needCourse, needFeatures, router);
+        meta.hasApi = true;
+      }
+    } catch (e) {
+      console.error(`[feature:${id}] Error:`, e);
+      if (!IS_PROD) throw e;
+      meta.error = true;
+    }
+    list.push(meta);
+  }
+  list.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+  loadedFeatures = list;
+}
+
+app.get("/api/features", needUser, needCourse, needFeatures, wrap(async (req, res) => {
+  const out = await Promise.all(loadedFeatures.filter((f) => !f.error).map(async (f) => {
+    const dir = path.join(FEATURES_DIR, f.id);
+    return {
+      id: f.id,
+      title: f.title,
+      navLabel: f.navLabel,
+      description: f.description,
+      order: f.order,
+      hasApi: f.hasApi,
+      hasPanel: await fileExists(path.join(dir, "panel.js")),
+      hasCss: await fileExists(path.join(dir, "panel.css")),
+    };
+  }));
+  res.set("Cache-Control", "no-store");
+  res.json({ features: out });
+}));
+
+// Solo sirve panel.js y panel.css de features registradas (nunca routes.js ni schema.sql).
+app.get("/f/:id/:file", needUser, needCourse, needFeatures, wrap(async (req, res) => {
+  const { id, file } = req.params;
+  if (!FEATURE_ID_RE.test(id) || (file !== "panel.js" && file !== "panel.css")) {
+    return res.status(404).type("text/plain; charset=utf-8").send("No encontrado");
+  }
+  const feat = loadedFeatures.find((f) => f.id === id && !f.error);
+  if (!feat) return res.status(404).type("text/plain; charset=utf-8").send("No encontrado");
+  const target = path.join(FEATURES_DIR, id, file);
+  if (!(await fileExists(target))) return res.status(404).type("text/plain; charset=utf-8").send("No encontrado");
+  const body = await fs.readFile(target);
+  res.set({
+    "Content-Type": file.endsWith(".js") ? "text/javascript; charset=utf-8" : "text/css; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+  });
+  res.send(body);
+}));
+
 app.get("/healthz", (req, res) => res.send("ok"));
 // no-cache = el navegador revalida siempre; así los cambios en vivo se ven al recargar
 app.use(express.static(path.join(__dirname, "public"), { setHeaders: (res) => res.setHeader("Cache-Control", "no-cache") }));
@@ -651,4 +828,12 @@ app.use((err, req, res, next) => {
 });
 
 await initDb();
-app.listen(PORT, () => console.log(`App del curso escuchando en :${PORT}`));
+await loadFeatures();
+const server = app.listen(PORT, () => console.log(`App del curso escuchando en :${PORT}`));
+for (const sig of ["SIGINT", "SIGTERM"]) {
+  process.on(sig, async () => {
+    server.close();
+    await pool.close().catch(() => {});
+    process.exit(0);
+  });
+}

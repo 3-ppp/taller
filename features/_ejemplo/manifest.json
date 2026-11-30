@@ -1,0 +1,8 @@
+{
+  "id": "_ejemplo",
+  "title": "Notas rápidas (ejemplo)",
+  "navLabel": "Ejemplo",
+  "description": "Feature de referencia para ver cómo se conectan SQL, API y pantalla.",
+  "order": 99,
+  "devOnly": true
+}

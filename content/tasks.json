@@ -141,5 +141,45 @@
         "Pensá en lo que viste hoy. Contá en pocas líneas qué hizo el agente por tu cuenta (leer, escribir, probar, subir) y en qué momento tuviste que decidir o corregir vos."
       ]
     }
+  ],
+  "06-clase-3-app-en-equipo": [
+    {
+      "key": "e6-equipo",
+      "title": "Tu pareja, tu feature y tu rol",
+      "kind": "text",
+      "requiresFeatures": true,
+      "steps": [
+        "Anotá con quién formaste pareja, qué feature eligieron (dudas, encuestas, recursos, glosario o galeria) y qué rol hace cada uno: Persona A (Datos + API) o Persona B (Frontend + UX).",
+        "Ejemplo: Sofía (A: Datos + API) y Lucas (B: Frontend) — Feature: galeria"
+      ]
+    },
+    {
+      "key": "e6-contrato",
+      "title": "El contrato acordado",
+      "kind": "text",
+      "requiresFeatures": true,
+      "steps": [
+        "Lean juntos features/<tu-feature>/CONTRACT.md y contesten las 3 decisiones rápidas de la pareja.",
+        "Escribí acá en pocas líneas qué ajustaron o qué punto tuvieron que aclarar para no pisarse."
+      ]
+    },
+    {
+      "key": "e6-pr",
+      "title": "Tu pull request",
+      "kind": "link",
+      "requiresFeatures": true,
+      "steps": [
+        "Creá tu rama de rol en tu fork de 3-ppp/taller, probá tus cambios con npm start y npm test, y abrí el pull request.",
+        "Copiá la dirección de tu pull request (https://github.com/3-ppp/taller/pull/...) y pegala acá."
+      ]
+    },
+    {
+      "key": "e6-cierre",
+      "title": "Qué te llevás del curso",
+      "kind": "text",
+      "steps": [
+        "Contá en pocas líneas: qué fue lo que más te sorprendió de trabajar con agentes en estas 3 clases, y qué proyecto o tarea real querés encarar a partir de mañana."
+      ]
+    }
   ]
 }

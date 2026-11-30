@@ -137,5 +137,8 @@ table { font-family: 'Inter', Arial, sans-serif; font-size: 32px; color: #101216
 .strip .step { color: #7b95ff; }
 .dark .strip .step { color: #f4f6ff; }
 
-/* Bloques de código (Clase 2) */
+/* Bloques de código (Clase 2 y 3) */
 .code { background: #101216; color: #e9ebef; font-family: 'JetBrains Mono', 'Courier New', monospace; font-size: 30px; line-height: 1.5; padding: 28px 36px; white-space: pre; }
+code { font-family: 'JetBrains Mono', 'Courier New', monospace; font-size: .88em; padding: 2px 8px; background: rgba(16, 18, 22, .08); }
+.dark code, .strip code { background: rgba(255, 255, 255, .12); color: #e9ebef; }
+.accent code { background: rgba(255, 255, 255, .18); color: #f4f6ff; }

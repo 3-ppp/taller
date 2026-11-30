@@ -1,0 +1,29 @@
+<section id="seguridad" class="dark" data-transition="fade">
+<div class="head">
+<p class="kicker">Por qué hoy no hay auto-merge</p>
+<h2>Reglas de código de servidor</h2>
+</div>
+<div class="row stretch fill">
+<div class="card card-hl rise" style="--i:0">
+<h3>Solo tu carpeta</h3>
+<p class="small muted">Y solo los archivos de tu rol. Nunca <code>server.js</code> ni <code>package.json</code>.</p>
+</div>
+<div class="card rise" style="--i:1">
+<h3>SQL con $1, $2</h3>
+<p class="small muted">Nunca pegues texto del usuario adentro de una consulta SQL.</p>
+</div>
+<div class="card rise" style="--i:2">
+<h3>Sin datos privados</h3>
+<p class="small muted">De <code>users</code> solo se lee <code>id</code> y <code>name</code>. Jamás mail ni celular.</p>
+</div>
+<div class="card rise" style="--i:3">
+<h3>Sin innerHTML</h3>
+<p class="small muted">Usá siempre <code>h()</code> para dibujar texto en pantalla.</p>
+</div>
+</div>
+<div class="strip rise" style="--i:4">
+<p>En la Clase 2 el HTML vivía aislado en un sandbox; hoy corre en el servidor real. El robot revisa y el docente aprueba.</p>
+</div>
+<div class="foot"><p class="ft">Curso de IA · Clase 3</p><p class="ft pg"></p></div>
+<aside>Explicar que estas reglas ya están en AGENTS.md, así el agente las sigue automáticamente, pero el robot en GitHub también las controla si alguien se desvía.</aside>
+</section>

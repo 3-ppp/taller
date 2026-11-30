@@ -1,0 +1,7 @@
+{
+  "id": "recursos",
+  "title": "Banco de recursos",
+  "navLabel": "Recursos",
+  "description": "Recetario compartido de prompts, herramientas y guías útiles del curso.",
+  "order": 3
+}

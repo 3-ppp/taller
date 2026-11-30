@@ -2,19 +2,28 @@ const $app = document.getElementById("app");
 const $nav = document.getElementById("nav");
 let me = null;
 let courseActive = false; // fase 2 activada por el docente
+let featuresActive = false; // etapa de creación de features (Clase 3)
+let clase3Open = false;
+let features = [];
 async function loadMe() {
   const d = await api("/api/me");
   me = d.user;
-  courseActive = d.courseActive;
+  courseActive = Boolean(d.courseActive);
+  featuresActive = Boolean(d.featuresActive);
+  clase3Open = Boolean(d.clase3Open);
+  features = me && (me.role === "admin" || (courseActive && featuresActive))
+    ? (await api("/api/features").catch(() => ({ features: [] }))).features
+    : [];
 }
 const show = (...nodes) => $app.replaceChildren(...nodes.flat(Infinity));
 
-async function api(url, body, method = "POST") {
-  const res = await fetch(url, body === undefined ? {} : {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+async function api(url, body, method) {
+  const opts = { method: method || (body === undefined ? "GET" : "POST") };
+  if (body !== undefined) {
+    opts.headers = { "Content-Type": "application/json" };
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch(url, opts);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "Error");
   return data;
@@ -37,10 +46,21 @@ function renderNav() {
   $nav.replaceChildren();
   if (!me) return;
   $nav.append(h("span", { class: "muted" }, me.name));
-  if (me.role === "admin" || courseActive) $nav.append(h("a", { href: "#/showcase" }, "Showcase"));
+  if (me.role === "admin" || courseActive) {
+    $nav.append(h("a", { href: "#/showcase" }, "Showcase"));
+    if (me.role === "admin" || featuresActive) {
+      $nav.append(h("a", { href: "#/features" }, "Features"));
+      for (const f of features) {
+        if (f.hasPanel) $nav.append(h("a", { href: `#/f/${f.id}` }, f.navLabel || f.title));
+      }
+    }
+  }
   $nav.append(h("a", { href: "/presentacion/?clase=2", target: "_blank" }, "Slides 2"));
+  if (me.role === "admin" || (courseActive && clase3Open)) {
+    $nav.append(h("a", { href: "/presentacion/?clase=3", target: "_blank" }, "Slides 3"));
+  }
   if (me.role === "admin") $nav.append(h("a", { href: "#/panel" }, "Panel"), h("a", { href: "#/encuesta" }, "Encuesta"), h("a", { href: "/presentacion", target: "_blank" }, "Slides 1"), h("a", { href: "/clase.html", target: "_blank" }, "Pantalla de clase"));
-  $nav.append(h("button", { class: "ghost", onclick: async () => { await api("/api/logout", {}); me = null; route(); } }, "Salir"));
+  $nav.append(h("button", { class: "ghost", onclick: async () => { await api("/api/logout", {}); me = null; featuresActive = false; clase3Open = false; features = []; route(); } }, "Salir"));
 }
 
 function authView() {
@@ -120,10 +140,29 @@ async function homeView() {
   );
 }
 
+function lockedFeaturesCard(title, message) {
+  return h("div", { class: "card locked" },
+    h("div", { class: "row between" },
+      h("div", {},
+        h("strong", {}, title),
+        h("p", { class: "muted", style: "margin:6px 0 0" }, message)),
+      h("button", { type: "button", class: "ghost", onclick: () => loadMe().then(route) }, "Comprobar ahora")));
+}
+
 async function moduleView(slug, home) {
   const data = await api(`/api/modules/${slug}`);
   const prose = h("div", { class: "prose" });
   prose.innerHTML = data.html; // contenido del docente (archivos .md del repositorio), no de estudiantes
+  const clase3Card = slug === "06-clase-3-app-en-equipo"
+    ? (featuresActive || me.role === "admin"
+        ? h("div", { class: "card warn" },
+            h("div", { class: "row between" },
+              h("div", {},
+                h("strong", {}, featuresActive ? "Etapa de creación de features activa" : "Vista previa de docente (etapa desactivada)"),
+                h("div", { class: "muted" }, "Mirá el estado de cada equipo y copiá el pedido listo para tu agente.")),
+              h("a", { href: "#/features" }, "Abrir tablero de Features →")))
+        : lockedFeaturesCard("Etapa de creación de features en espera", "El docente la va a activar durante la clase. Mientras tanto podés leer la guía."))
+    : [];
   show(
     home
       ? [home.banner, h("div", { class: "card" },
@@ -131,8 +170,14 @@ async function moduleView(slug, home) {
           bar(home.overview.progress))]
       : h("a", { href: "#/" }, "← Volver"),
     prose,
+    clase3Card,
     h("h2", {}, "Consignas"),
-    data.tasks.map((t) => (t.kind === "form" ? intakeCard(t, data.intake) : t.kind === "site" ? siteCard(t) : taskCard(t)))
+    data.tasks.map((t) => {
+      if (t.requiresFeatures && !featuresActive && me.role !== "admin") {
+        return lockedFeaturesCard(t.title, "Se desbloquea cuando el docente active la etapa de creación de features.");
+      }
+      return t.kind === "form" ? intakeCard(t, data.intake) : t.kind === "site" ? siteCard(t) : taskCard(t);
+    })
   );
 }
 
@@ -332,7 +377,19 @@ async function copyText(text) {
 
 // Panel del docente: estado de la clase y cada persona registrada, con su celular para el grupo de WhatsApp
 async function adminPanelView() {
-  const { users, maxStudents } = await api("/api/admin/users");
+  const [{ users, maxStudents }, state, featData, { modules: allModules }] = await Promise.all([
+    api("/api/admin/users"),
+    api("/api/admin/state"),
+    api("/api/features").catch(() => ({ features: [] })),
+    api("/api/modules"),
+  ]);
+  courseActive = Boolean(state.courseActive);
+  featuresActive = Boolean(state.featuresActive);
+  features = featData.features || [];
+  const clase3Mod = allModules.find((m) => m.slug === "06-clase-3-app-en-equipo");
+  clase3Open = clase3Mod ? !clase3Mod.closed : false;
+  renderNav();
+
   const students = users.filter((u) => u.role !== "admin");
   const surveyDone = students.filter((u) => u.intakeDone).length;
   const withPhone = students.filter((u) => u.phone);
@@ -356,7 +413,9 @@ async function adminPanelView() {
       : "¿Volver a la fase 1? Los estudiantes van a ver solo la encuesta; el material y el Showcase se ocultan. No se borra nada.";
     if (!confirm(ask)) return;
     try {
-      courseActive = (await api("/api/admin/state", { courseActive: next }, "PUT")).courseActive;
+      const res = await api("/api/admin/state", { courseActive: next }, "PUT");
+      courseActive = res.courseActive;
+      renderNav();
       adminPanelView();
     } catch (ex) { phaseNote.textContent = ex.message; }
   } }, courseActive ? "Volver a la fase 1" : "Activar la clase");
@@ -372,6 +431,62 @@ async function adminPanelView() {
     h("p", { class: "muted" }, `${students.length} de ${maxStudents} lugares · ${surveyDone} con encuesta · ${published} con página publicada. `,
       h("a", { href: "#/encuesta" }, "Ver el resumen de la encuesta"), " · ", h("a", { href: "#/showcase" }, "Ver el Showcase")),
     phaseNote);
+
+  // Switch de etapa de creación de features (Clase 3)
+  const featNote = h("span", { class: "error" });
+  const featSwitch = h("button", {
+    type: "button",
+    role: "switch",
+    class: "switch",
+    "aria-checked": String(featuresActive),
+    "aria-label": "Activar etapa de creación de features",
+    onclick: async () => {
+      const next = !featuresActive;
+      const ask = next
+        ? "¿Activar la etapa de creación de features? Los estudiantes verán el tablero Features, los pedidos listos y las consignas de la Clase 3."
+        : "¿Desactivar la etapa de creación de features? Se ocultarán /#/features, las consignas de equipo y las APIs de features para los estudiantes.";
+      if (!confirm(ask)) return;
+      try {
+        const res = await api("/api/admin/state", { featuresActive: next }, "PUT");
+        featuresActive = res.featuresActive;
+        features = (await api("/api/features").catch(() => ({ features: [] }))).features;
+        renderNav();
+        adminPanelView();
+      } catch (ex) { featNote.textContent = ex.message; }
+    },
+  });
+  const featStatusRows = features.map((f) => h("div", { class: "row between feat-row" },
+    h("div", {},
+      h("strong", {}, f.title), " ",
+      h("code", {}, `features/${f.id}/`)),
+    h("div", { class: "row" },
+      h("span", { class: "badge " + (f.hasApi ? "ok" : "off") }, f.hasApi ? "API ✓" : "API pendiente"),
+      h("span", { class: "badge " + (f.hasPanel ? "ok" : "off") }, f.hasPanel ? "Pantalla ✓" : "Pantalla pendiente"),
+      f.hasPanel ? h("a", { href: `#/f/${f.id}` }, "Abrir") : [])));
+  const clase3ClosedAlert = clase3Mod && clase3Mod.closed
+    ? h("div", { class: "row between feat-row" },
+        h("span", { class: "muted" }, "El módulo de la Clase 3 está cerrado para los estudiantes."),
+        h("button", { type: "button", class: "ghost", onclick: async () => {
+          try {
+            await api("/api/admin/modules/06-clase-3-app-en-equipo/closed", { closed: false }, "PUT");
+            adminPanelView();
+          } catch (ex) { featNote.textContent = ex.message; }
+        } }, "Abrir módulo Clase 3"))
+    : [];
+  const featuresCard = h("div", { class: "card " + (featuresActive ? "" : "warn") },
+    h("div", { class: "row between" },
+      h("div", {},
+        h("strong", {}, "Etapa de creación de features (Clase 3)"),
+        h("div", { class: "muted" }, featuresActive
+          ? "Activada: los estudiantes ven el tablero Features, los pedidos listos y las consignas de equipo."
+          : "Desactivada: el tablero Features, las consignas de equipo y /api/f/* están bloqueados para estudiantes.")),
+      h("div", { class: "switch-wrap" },
+        featSwitch,
+        h("span", { class: featuresActive ? "done" : "muted" }, featuresActive ? "Activada" : "Desactivada"))),
+    featNote,
+    clase3ClosedAlert,
+    featStatusRows,
+    h("p", { class: "small-note" }, h("a", { href: "#/features" }, "Abrir tablero de Features →")));
 
   // Contactos para armar el grupo de WhatsApp
   const contactCard = h("div", { class: "card" },
@@ -392,7 +507,6 @@ async function adminPanelView() {
         h("span", { class: u.hasSite ? "done" : "muted" }, u.hasSite ? "Página ✓" : "Sin página")))));
 
   // Clases abiertas o cerradas para los estudiantes
-  const { modules: allModules } = await api("/api/modules");
   const classRows = allModules.map((m) => {
     const note = h("span", { class: "error" });
     const btn = h("button", { type: "button", class: m.closed ? "" : "ghost", onclick: async () => {
@@ -409,6 +523,7 @@ async function adminPanelView() {
     h("a", { href: "#/" }, "← Volver"),
     h("h1", {}, "Panel del docente"),
     phaseCard,
+    featuresCard,
     classesCard,
     contactCard,
     h("h2", {}, "Personas registradas"),
@@ -417,13 +532,139 @@ async function adminPanelView() {
   );
 }
 
+function buildAgentPrompt(featureId, role) {
+  if (role === "A") {
+    return `Quiero trabajar en la feature ${featureId} del repositorio 3-ppp/taller. Leé AGENTS.md, features/_ejemplo/ y los archivos README.md y CONTRACT.md dentro de features/${featureId}/. Hacé un fork de 3-ppp/taller, creá la rama feature-${featureId}-backend, implementá solo schema.sql y routes.js siguiendo el contrato, probá el servidor en local (npm start) y los endpoints con dos cuentas distintas, corré npm test y abrí un pull request.`;
+  }
+  return `Quiero trabajar en la feature ${featureId} del repositorio 3-ppp/taller. Leé AGENTS.md, features/_ejemplo/ y los archivos README.md y CONTRACT.md dentro de features/${featureId}/. Hacé un fork de 3-ppp/taller, creá la rama feature-${featureId}-frontend, implementá solo panel.js y panel.css usando h() y api() según el contrato (sin innerHTML), probalo en http://localhost:3000/#/f/${featureId}, corré npm test y abrí un pull request cuando esté integrado con el backend.`;
+}
+
+async function featuresHubView() {
+  if (!featuresActive && me.role !== "admin") {
+    show(
+      h("a", { href: "#/" }, "← Volver"),
+      lockedFeaturesCard("Etapa de creación de features en espera", "El docente va a activar esta etapa cuando empiece la práctica de la Clase 3.")
+    );
+    return;
+  }
+  const fresh = await api("/api/features").catch(() => ({ features }));
+  features = fresh.features || [];
+  renderNav();
+
+  const banner = !featuresActive && me.role === "admin"
+    ? h("a", { class: "card module warn", href: "#/panel" },
+        h("strong", {}, "Etapa de features desactivada"),
+        h("div", { class: "muted" }, "Los estudiantes todavía no ven esta sección ni pueden entregar las consignas de equipo. Activala desde el Panel."))
+    : [];
+
+  const featureCards = features.map((f) => h("div", { class: "card" },
+    h("div", { class: "row between" },
+      h("div", {},
+        h("strong", {}, f.title), " ",
+        h("code", {}, `features/${f.id}/`),
+        h("p", { class: "muted", style: "margin:6px 0 0" }, f.description)),
+      f.hasPanel ? h("a", { href: `#/f/${f.id}` }, "Abrir →") : []),
+    h("div", { class: "row", style: "margin-top:12px" },
+      h("span", { class: "badge " + (f.hasApi ? "ok" : "off") }, f.hasApi ? "Backend (API) ✓" : "Backend pendiente"),
+      h("span", { class: "badge " + (f.hasPanel ? "ok" : "off") }, f.hasPanel ? "Frontend (Pantalla) ✓" : "Frontend pendiente"))));
+
+  const assignable = features.filter((f) => f.id !== "_ejemplo");
+  const options = assignable.length ? assignable : [
+    { id: "dudas", title: "Foro de dudas" },
+    { id: "encuestas", title: "Encuestas en vivo" },
+    { id: "recursos", title: "Banco de recursos" },
+    { id: "glosario", title: "Glosario vivo" },
+    { id: "galeria", title: "Galería del Lab" },
+  ];
+  const select = h("select", { id: "feat-prompt-select" },
+    options.map((f) => h("option", { value: f.id }, `${f.id} — ${f.title}`)));
+
+  const copyPromptBtn = (label, role) => {
+    const b = h("button", { type: "button", class: role === "B" ? "ghost" : "", onclick: async () => {
+      const ok = await copyText(buildAgentPrompt(select.value, role));
+      b.textContent = ok ? "¡Copiado!" : "No se pudo copiar";
+      setTimeout(() => (b.textContent = label), 2000);
+    } }, label);
+    return b;
+  };
+  const promptPreview = h("p", { class: "muted small-note" }, buildAgentPrompt(options[0].id, "A"));
+  select.addEventListener("change", () => {
+    promptPreview.textContent = `Rama: feature-${select.value}-backend / feature-${select.value}-frontend · Carpeta: features/${select.value}/`;
+  });
+  promptPreview.textContent = `Rama: feature-${select.value}-backend / feature-${select.value}-frontend · Carpeta: features/${select.value}/`;
+
+  const promptsCard = h("div", { class: "card" },
+    h("strong", {}, "Pedidos listos para tu agente"),
+    h("p", { class: "muted" }, "Elegí la feature de tu pareja y copiá el pedido según tu rol."),
+    h("label", { for: "feat-prompt-select" }, "Feature asignada"),
+    select,
+    promptPreview,
+    h("div", { class: "row", style: "margin-top:14px" },
+      copyPromptBtn("Copiar pedido Persona A (Datos + API)", "A"),
+      copyPromptBtn("Copiar pedido Persona B (Frontend + UX)", "B")));
+
+  show(
+    h("a", { href: "#/" }, "← Volver"),
+    banner,
+    h("div", { class: "row between", style: "align-items:center; margin-bottom:8px" },
+      h("h1", { style: "margin:0" }, "Features de la Clase 3"),
+      h("button", { type: "button", class: "ghost", onclick: () => featuresHubView() }, "Actualizar estado")),
+    h("p", { class: "muted" }, "Cada pareja trabaja en su carpeta dentro de ", h("code", {}, "3-ppp/taller"), ". Cuando se incorporan los cambios, los estados pasan a verde."),
+    featureCards,
+    promptsCard
+  );
+}
+
+async function featureView(id) {
+  if (!featuresActive && me.role !== "admin") {
+    show(
+      h("a", { href: "#/" }, "← Volver"),
+      lockedFeaturesCard("Etapa de creación de features en espera", "El docente va a activar esta etapa cuando empiece la práctica de la Clase 3.")
+    );
+    return;
+  }
+  const fresh = await api("/api/features").catch(() => ({ features }));
+  features = fresh.features;
+  renderNav();
+  const f = features.find((x) => x.id === id);
+  if (!f || !f.hasPanel) {
+    show(
+      h("a", { href: "#/" }, "← Volver"),
+      h("div", { class: "card" },
+        h("strong", {}, f ? f.title : "Función no encontrada"),
+        h("p", { class: "muted" }, f ? `Todavía falta crear features/${id}/panel.js para mostrar esta pantalla.` : "Esta función no está disponible."))
+    );
+    return;
+  }
+  if (f.hasCss) {
+    let link = document.querySelector(`link[data-feature-css="${f.id}"]`);
+    if (!link) {
+      link = h("link", { rel: "stylesheet", "data-feature-css": f.id });
+      document.head.append(link);
+    }
+    link.href = `/f/${f.id}/panel.css?v=${Date.now()}`;
+  }
+  const root = h("div", { class: "feature-root", "data-feature": f.id });
+  show(h("a", { href: "#/" }, "← Volver"), root);
+  try {
+    const mod = await import(`/f/${f.id}/panel.js?v=${Date.now()}`);
+    if (typeof mod.mount !== "function") throw new Error(`features/${f.id}/panel.js debe exportar mount({ root, api, h, me })`);
+    await mod.mount({ root, api, h, me, feature: f, navigate: (hash) => { location.hash = hash; } });
+  } catch (ex) {
+    root.replaceChildren(h("div", { class: "card warn" }, h("strong", {}, `Error al cargar ${f.title}`), h("p", { class: "error" }, ex.message)));
+  }
+}
+
 async function route() {
   renderNav();
   if (!me) return authView();
   try {
     const m = location.hash.match(/^#\/m\/([\w-]+)/);
+    const feat = location.hash.match(/^#\/f\/([a-z0-9_-]+)/);
     if (me.role !== "admin" && !courseActive) await registroView();
     else if (m) await moduleView(m[1]);
+    else if (location.hash === "#/features") await featuresHubView();
+    else if (feat) await featureView(feat[1]);
     else if (location.hash === "#/showcase") await showcaseView();
     else if (location.hash === "#/panel" && me.role === "admin") await adminPanelView();
     else if (location.hash === "#/encuesta" && me.role === "admin") await intakeAdminView();

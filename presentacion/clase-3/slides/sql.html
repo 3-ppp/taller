@@ -1,0 +1,29 @@
+<section id="sql" data-transition="fade">
+<div class="head">
+<p class="kicker">De datos.json a SQL</p>
+<h2>Tablas relacionadas entre sí</h2>
+</div>
+<div class="row stretch fill">
+<div class="card rise" style="--i:0">
+<p class="kicker">schema.sql</p>
+<div class="code">create table dudas (
+  id serial primary key,
+  user_id int references users(id),
+  titulo text not null,
+  resuelta boolean default false
+);</div>
+</div>
+<div class="col" style="flex:1; justify-content:center; gap:20px">
+<div class="card rise" style="--i:1">
+<h3>Identidad</h3>
+<p class="small muted">Cada duda sabe qué usuario la creó (<code>user_id</code>).</p>
+</div>
+<div class="card card-hl rise" style="--i:2">
+<h3>Reglas reales</h3>
+<p class="small muted"><code>unique(encuesta_id, user_id)</code> impide votar dos veces aunque hagan clic juntos.</p>
+</div>
+</div>
+</div>
+<div class="foot"><p class="ft">Curso de IA · Clase 3</p><p class="ft pg"></p></div>
+<aside>Mostrar por qué las 3 limitaciones de Clase 2 (escrituras simultáneas, sin usuarios, escala) se resuelven acá: la propia base de datos garantiza unicidad y relaciones con claves foráneas.</aside>
+</section>

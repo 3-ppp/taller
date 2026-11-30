@@ -1,0 +1,84 @@
+# Revisa que los pull requests de estudiantes solo toquen su feature y no incluyan código peligroso.
+# IMPORTANTE: usa pull_request_target y NO descarga ni ejecuta el código del pull request;
+# solo inspecciona rutas y parches vía API de GitHub. Tampoco hace auto-merge: el docente revisa y mergea a mano.
+name: Revisar reglas del PR
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+permissions:
+  pull-requests: write
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: revisar-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    steps:
+      - name: Validar archivos y patrones de seguridad
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          DUENO: ${{ github.repository_owner }}
+        run: |
+          set -u
+          read -r AUTOR ESTADO < <(gh api "repos/$REPO/pulls/$PR" --jq '[.user.login, .state] | join(" ")')
+          [ "$ESTADO" = "open" ] || { echo "El pull request no está abierto."; exit 0; }
+
+          if [ "${AUTOR,,}" = "${DUENO,,}" ]; then
+            echo "PR del docente ($AUTOR): sin restricciones de carpeta."
+            exit 0
+          fi
+
+          files_json="$(gh api --paginate "repos/$REPO/pulls/$PR/files")"
+          mapfile -t archivos < <(printf '%s' "$files_json" | jq -r '.[] | .filename, (.previous_filename // empty)')
+          errores=()
+          [ "${#archivos[@]}" -eq 0 ] && errores+=("El pull request no cambia ningún archivo.")
+          [ "${#archivos[@]}" -gt 15 ] && errores+=("Son demasiados archivos (${#archivos[@]}): el máximo es 15.")
+
+          declare -A features=()
+          for f in "${archivos[@]}"; do
+            if [[ "$f" == *..* || "$f" == *//* ]]; then
+              errores+=("\`$f\` tiene una ruta no permitida.")
+              continue
+            fi
+            if [[ "$f" =~ ^features/(dudas|encuestas|recursos|glosario|galeria)/(CONTRACT\.md|schema\.sql|routes\.js|panel\.js|panel\.css)$ ]]; then
+              features["${BASH_REMATCH[1]}"]=1
+            else
+              errores+=("\`$f\` no está dentro de una carpeta de feature permitida o no es uno de los archivos del rol (\`CONTRACT.md\`, \`schema.sql\`, \`routes.js\`, \`panel.js\`, \`panel.css\`).")
+            fi
+          done
+
+          if [ "${#features[@]}" -gt 1 ]; then
+            errores+=("Tocás más de una feature (${!features[*]}). Cada pull request debe tocar solo una.")
+          fi
+
+          # Revisar líneas agregadas en .js buscando APIs peligrosas (child_process, fs, process.env, eval, innerHTML)
+          while IFS=$'\t' read -r fname patch_b64; do
+            [ -n "$fname" ] || continue
+            added="$(printf '%s' "$patch_b64" | base64 -d | grep -E '^\+[^\+]' || true)"
+            if printf '%s\n' "$added" | grep -qE "child_process|node:fs|from ['\"]fs['\"]|require\(['\"]fs['\"]\)|process\.env|\beval\s*\(|new\s+Function|\.innerHTML\b"; then
+              errores+=("\`$fname\` usa una instrucción prohibida (\`fs\`, \`child_process\`, \`process.env\`, \`eval\`, \`Function\` o \`innerHTML\`).")
+            fi
+          done < <(printf '%s' "$files_json" | jq -r '.[] | select(.filename | endswith(".js")) | "\(.filename)\t\((.patch // "") | @base64)"')
+
+          if [ "${#errores[@]}" -gt 0 ]; then
+            {
+              echo "Hola @$AUTOR. Este pull request todavía no cumple las reglas del taller:"
+              echo
+              printf -- '- %s\n' "${errores[@]}"
+              echo
+              echo "Corregilo en la misma rama y volvé a subir: el robot vuelve a revisar. Mirá \`AGENTS.md\` para ver las reglas."
+            } > /tmp/msg.md
+            gh pr comment "$PR" --repo "$REPO" --body-file /tmp/msg.md
+            exit 1
+          fi
+
+          feat="${!features[*]}"
+          {
+            echo "Hola @$AUTOR. Las reglas básicas para \`features/$feat/\` pasaron bien."
+            echo
+            echo "Recordá que en la Clase 3 **no hay incorporación automática**: tu compañero de pareja debe revisar **Files changed** y el docente va a revisar e incorporar el cambio."
+          } > /tmp/msg.md
+          gh pr comment "$PR" --repo "$REPO" --body-file /tmp/msg.md
+          echo "Validación OK para features/$feat/"

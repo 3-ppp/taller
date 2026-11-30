@@ -1,0 +1,7 @@
+{
+  "id": "encuestas",
+  "title": "Encuestas en vivo",
+  "navLabel": "Encuestas",
+  "description": "Votaciones rápidas en tiempo real para decidir y medir el pulso de la clase.",
+  "order": 2
+}

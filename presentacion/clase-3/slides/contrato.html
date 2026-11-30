@@ -1,0 +1,30 @@
+<section id="contrato" class="dark" data-transition="fade">
+<div class="head">
+<p class="kicker">Por qué dos personas no se pisan</p>
+<h2>El contrato de API</h2>
+</div>
+<div class="row stretch fill">
+<div class="card rise" style="--i:0">
+<p class="kicker">Persona A · Backend</p>
+<div class="code">GET /api/f/dudas
+→ { "dudas": [
+    { "id": 1,
+      "titulo": "...",
+      "autor": "Ana" }
+  ] }</div>
+</div>
+<div class="arrows">
+<x-shape kind="arrow-right" class="arrow"></x-shape>
+</div>
+<div class="card card-hl rise" style="--i:1">
+<p class="kicker">Persona B · Frontend</p>
+<p class="lead">Dibuja las tarjetas usando esos mismos nombres.</p>
+<p class="small muted">Si A devuelve <code>titulo</code> y B busca <code>title</code>, la pantalla queda vacía.</p>
+</div>
+</div>
+<div class="strip rise" style="--i:2">
+<p>Ese acuerdo escrito antes de programar vive en <code>CONTRACT.md</code>.</p>
+</div>
+<div class="foot"><p class="ft">Curso de IA · Clase 3</p><p class="ft pg"></p></div>
+<aside>Remarcar esto: cuando dos agentes trabajan en paralelo, el mayor enemigo es inventar nombres distintos. El archivo CONTRACT.md es el mapa compartido entre los dos agentes.</aside>
+</section>

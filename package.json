@@ -5,10 +5,14 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "test": "node scripts/smoke.mjs"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "express": "^4.21.2",
     "marked": "^15.0.7",
     "pg": "^8.13.1"

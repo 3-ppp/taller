@@ -1,0 +1,6 @@
+[data-feature="_ejemplo"] .ejemplo-texto {
+  margin: 6px 0 0;
+}
+[data-feature="_ejemplo"] .ejemplo-item {
+  border-left: 3px solid var(--accent);
+}
