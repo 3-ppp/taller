@@ -1,0 +1,184 @@
+/* Estilos de la feature dudas — encapsulados bajo [data-feature="dudas"] */
+
+[data-feature="dudas"] .dudas-form-grid {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 12px;
+}
+
+[data-feature="dudas"] .dudas-form-actions {
+  align-items: center;
+  margin-top: 8px;
+}
+
+[data-feature="dudas"] .dudas-filtros {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 18px;
+}
+
+[data-feature="dudas"] .dudas-filtro-grupo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+[data-feature="dudas"] .dudas-filtro-label {
+  font-family: var(--mono);
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  min-width: 60px;
+}
+
+[data-feature="dudas"] .dudas-pills {
+  gap: 6px;
+}
+
+[data-feature="dudas"] .dudas-pill {
+  font-family: var(--mono);
+  font-size: .78rem;
+  padding: 5px 11px;
+}
+
+[data-feature="dudas"] .dudas-pill.is-active {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+
+[data-feature="dudas"] .dudas-resumen {
+  font-family: var(--mono);
+  font-size: .8rem;
+  margin: 14px 0 4px;
+}
+
+[data-feature="dudas"] .duda-card {
+  border-left: 3px solid var(--accent);
+}
+
+[data-feature="dudas"] .duda-card.is-resuelta {
+  border-left-color: var(--ok);
+}
+
+[data-feature="dudas"] .dudas-card-head {
+  align-items: center;
+  gap: 10px;
+}
+
+[data-feature="dudas"] .dudas-meta {
+  gap: 8px;
+  align-items: center;
+}
+
+[data-feature="dudas"] .dudas-clase {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+[data-feature="dudas"] .duda-estado-abierta {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+[data-feature="dudas"] .duda-titulo {
+  font-family: var(--sans);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  text-transform: none;
+  color: var(--ink);
+  margin: 12px 0 6px;
+}
+
+[data-feature="dudas"] .duda-detalle {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+[data-feature="dudas"] .dudas-btn-sm {
+  font-size: .82rem;
+  padding: 6px 12px;
+}
+
+[data-feature="dudas"] .dudas-btn-xs {
+  font-family: var(--mono);
+  font-size: .72rem;
+  padding: 3px 9px;
+}
+
+[data-feature="dudas"] .duda-respuestas {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+[data-feature="dudas"] .duda-respuestas summary {
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: .8rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  user-select: none;
+}
+
+[data-feature="dudas"] .duda-respuestas summary:hover,
+[data-feature="dudas"] .duda-respuestas[open] summary {
+  color: var(--ink);
+}
+
+[data-feature="dudas"] .duda-respuestas-body {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+[data-feature="dudas"] .duda-respuesta {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 12px 14px;
+}
+
+[data-feature="dudas"] .duda-respuesta.es-solucion {
+  border-color: var(--ok);
+  border-left-width: 3px;
+}
+
+[data-feature="dudas"] .dudas-resp-head {
+  align-items: center;
+  gap: 8px;
+}
+
+[data-feature="dudas"] .duda-cuerpo {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+[data-feature="dudas"] .duda-resp-form {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+[data-feature="dudas"] .duda-resp-form .row {
+  margin-top: 6px;
+}
+
+[data-feature="dudas"] .dudas-vacio {
+  border-style: dashed;
+}
+
+@media (max-width: 560px) {
+  [data-feature="dudas"] .dudas-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
