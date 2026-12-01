@@ -2,12 +2,11 @@
 
 Base de la ruta: `/api/f/glosario`
 
-## Decisiones rápidas de la pareja (10 min)
+## Decisiones acordadas
 
-Antes de empezar, pónganse de acuerdo en estos 3 puntos:
-1. **¿Qué campos muestra la tarjeta de un término?** ¿Mostramos la `analogia` destacada arriba de los ejemplos?
-2. **¿Cargamos 3 o 4 términos iniciales si la tabla está vacía?** (ej. *Modelo*, *Agente*, *Pull request*, *API*) — si sí, Persona A puede insertarlos con `ON CONFLICT DO NOTHING` al final de `schema.sql` o al iniciar.
-3. **¿Permitimos filtrar por letra además de buscar por texto?**
+1. **Tarjeta de término con analogía destacada:** cada tarjeta muestra el término, badge de clase y autor, su definición, un bloque destacado de **Analogía** (si tiene) arriba de los ejemplos, y debajo los ejemplos del grupo con formulario inline para sumar uno nuevo.
+2. **Términos iniciales precargados:** si `glosario_terminos` está vacía, el backend inserta 8 términos semilla del curso (`API`, `Agente`, `Commit`, `Contrato de API`, `Fork`, `Modelo`, `Pull request`, `SQL`) con `ON CONFLICT DO NOTHING` y un ejemplo inicial por término.
+3. **Filtro por letra inicial (A–Z):** además de la búsqueda instantánea (`q`) y el filtro por clase (`Clase 1`, `Clase 2`, `Clase 3`), la pantalla incluye un índice rápido A–Z con las letras que tienen términos.
 
 ---
 
