@@ -87,40 +87,10 @@ export async function mount({ root, api, h, me, feature }) {
       }, label, h("span", { class: "galeria-contador" }, String(reacciones[tipo] ?? 0)))));
     }
 
-    // --- Comentarios
+    // --- Comentarios (con respuestas: cada respuesta se muestra debajo del comentario que inició la charla)
     const listaComentarios = h("ul", { class: "galeria-comentarios" });
     const resumen = h("summary", {});
-    function pintarComentarios() {
-      resumen.textContent = `Comentarios (${comentarios.length})`;
-      if (!comentarios.length) {
-        listaComentarios.replaceChildren(h("li", { class: "muted" }, "Todavía no hay comentarios."));
-        return;
-      }
-      listaComentarios.replaceChildren(...comentarios.map((c) => {
-        const puedeBorrar = c.user_id === me.id || me.role === "admin";
-        return h("li", { class: "galeria-comentario" },
-          h("div", { class: "row between" },
-            h("div", {},
-              h("strong", {}, c.autor),
-              c.es_creador ? h("span", { class: "galeria-creador" }, " (creador de la app)") : [],
-              h("span", { class: "muted galeria-fecha" }, fecha(c.created_at))),
-            puedeBorrar
-              ? h("button", {
-                  type: "button",
-                  class: "ghost galeria-borrar",
-                  onclick: async () => {
-                    err.textContent = "";
-                    try {
-                      await api(`${BASE}/comentarios/${c.id}`, undefined, "DELETE");
-                      comentarios = comentarios.filter((x) => x.id !== c.id);
-                      pintarComentarios();
-                    } catch (ex) { err.textContent = ex.message; }
-                  },
-                }, "Borrar")
-              : []),
-          h("p", { class: "galeria-comentario-texto" }, c.texto));
-      }));
-    }
+    let respondiendo = null; // comentario al que se está respondiendo
 
     const inputComentario = h("input", {
       type: "text",
@@ -129,14 +99,102 @@ export async function mount({ root, api, h, me, feature }) {
       placeholder: "Dejá un comentario...",
       "aria-label": `Comentario para ${p.titulo}`,
     });
+    const avisoRespuesta = h("div", { class: "galeria-respondiendo", hidden: true });
+
+    function responderA(c) {
+      respondiendo = c;
+      if (!c) {
+        avisoRespuesta.hidden = true;
+        avisoRespuesta.replaceChildren();
+        inputComentario.placeholder = "Dejá un comentario...";
+        return;
+      }
+      const extracto = c.texto.length > 60 ? `${c.texto.slice(0, 60)}…` : c.texto;
+      avisoRespuesta.replaceChildren(
+        h("span", {}, "Respondiendo a ", h("strong", {}, c.autor), `: “${extracto}”`),
+        h("button", { type: "button", class: "ghost galeria-cancelar", onclick: () => responderA(null) }, "Cancelar"));
+      avisoRespuesta.hidden = false;
+      inputComentario.placeholder = `Tu respuesta a ${c.autor}...`;
+      inputComentario.focus();
+    }
+
+    // Busca el comentario raíz de una charla (sube por parent_id)
+    function raizDe(c) {
+      const porId = new Map(comentarios.map((x) => [x.id, x]));
+      let actual = c;
+      const vistos = new Set();
+      while (actual.parent_id && porId.has(actual.parent_id) && !vistos.has(actual.id)) {
+        vistos.add(actual.id);
+        actual = porId.get(actual.parent_id);
+      }
+      return actual;
+    }
+
+    function itemComentario(c, esRespuesta) {
+      const puedeBorrar = c.user_id === me.id || me.role === "admin";
+      return h("li", { class: esRespuesta ? "galeria-comentario galeria-respuesta" : "galeria-comentario" },
+        h("div", { class: "row between" },
+          h("div", {},
+            h("strong", {}, c.autor),
+            c.es_creador ? h("span", { class: "galeria-creador" }, " (creador de la app)") : [],
+            h("span", { class: "muted galeria-fecha" }, fecha(c.created_at))),
+          h("div", { class: "row galeria-comentario-acciones" },
+            h("button", { type: "button", class: "ghost galeria-responder", onclick: () => responderA(c) }, "Responder"),
+            puedeBorrar
+              ? h("button", {
+                  type: "button",
+                  class: "ghost galeria-borrar",
+                  onclick: async () => {
+                    err.textContent = "";
+                    try {
+                      await api(`${BASE}/comentarios/${c.id}`, undefined, "DELETE");
+                      // Las respuestas a este comentario quedan como comentarios sueltos (igual que en la base)
+                      comentarios = comentarios
+                        .filter((x) => x.id !== c.id)
+                        .map((x) => (x.parent_id === c.id ? { ...x, parent_id: null, respuesta_a: null } : x));
+                      if (respondiendo?.id === c.id) responderA(null);
+                      pintarComentarios();
+                    } catch (ex) { err.textContent = ex.message; }
+                  },
+                }, "Borrar")
+              : [])),
+        esRespuesta && c.respuesta_a ? h("p", { class: "muted galeria-en-respuesta" }, `en respuesta a ${c.respuesta_a}`) : [],
+        h("p", { class: "galeria-comentario-texto" }, c.texto));
+    }
+
+    function pintarComentarios() {
+      resumen.textContent = `Comentarios (${comentarios.length})`;
+      if (!comentarios.length) {
+        listaComentarios.replaceChildren(h("li", { class: "muted" }, "Todavía no hay comentarios."));
+        return;
+      }
+      const respuestasDe = new Map(); // raíz.id -> [respuestas en orden]
+      const raices = [];
+      for (const c of comentarios) {
+        const raiz = raizDe(c);
+        if (raiz === c) raices.push(c);
+        else {
+          if (!respuestasDe.has(raiz.id)) respuestasDe.set(raiz.id, []);
+          respuestasDe.get(raiz.id).push(c);
+        }
+      }
+      listaComentarios.replaceChildren(...raices.flatMap((r) => [
+        itemComentario(r, false),
+        ...(respuestasDe.get(r.id) || []).map((c) => itemComentario(c, true)),
+      ]));
+    }
+
     const formComentario = h("form", { class: "row nowrap galeria-form" }, inputComentario, h("button", { type: "submit" }, "Comentar"));
     formComentario.addEventListener("submit", async (e) => {
       e.preventDefault();
       err.textContent = "";
       try {
-        const { comentario } = await api(`${BASE}/${p.id}/comentarios`, { texto: inputComentario.value });
+        const body = { texto: inputComentario.value };
+        if (respondiendo) body.parent_id = respondiendo.id;
+        const { comentario } = await api(`${BASE}/${p.id}/comentarios`, body);
         comentarios = [...comentarios, comentario];
         inputComentario.value = "";
+        responderA(null);
         pintarComentarios();
       } catch (ex) { err.textContent = ex.message; }
     });
@@ -157,7 +215,7 @@ export async function mount({ root, api, h, me, feature }) {
       preview,
       filaReacciones,
       p.es_mio ? h("p", { class: "muted galeria-propio" }, "Es tu proyecto: no podés votarlo, pero sí responder comentarios.") : [],
-      h("details", { class: "galeria-detalle" }, resumen, listaComentarios, formComentario),
+      h("details", { class: "galeria-detalle" }, resumen, listaComentarios, avisoRespuesta, formComentario),
       err);
 
     return { el, texto: normalizar(`${p.titulo} ${p.id} ${p.descripcion}`) };
