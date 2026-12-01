@@ -20,6 +20,8 @@ Antes de empezar, pónganse de acuerdo en estos 3 puntos:
    - Si alguien no completó esa tarea, no se lo reconoce como creador.
 5. **Responder comentarios:** cada comentario tiene un botón **Responder**. La respuesta guarda `parent_id` (el comentario respondido, del mismo proyecto) y se muestra debajo del comentario que inició la charla, con "en respuesta a Nombre".
    - Si se borra el comentario original, sus respuestas no se borran: quedan como comentarios sueltos (`on delete set null`).
+6. **Comentarios del docente:** cuando comenta el docente (`role = "admin"`), al lado de su nombre aparece **(docente)**.
+   - Se guarda en `lab_comentarios.es_docente` al crear el comentario, usando `req.user.role`. Así no se lee el rol de otras personas en `users` (de ahí solo se lee `id` y `name`).
 
 ---
 
@@ -52,7 +54,7 @@ El servidor recibe `labUrl` en `register({ ..., labUrl })` (por defecto `https:/
 ## Tablas sugeridas (`schema.sql`)
 
 - `lab_reacciones`: `id serial primary key`, `project_id text not null`, `user_id int not null references users(id) on delete cascade`, `tipo text not null`, `created_at timestamptz not null default now()`, `unique (project_id, user_id, tipo)`
-- `lab_comentarios`: `id serial primary key`, `project_id text not null`, `user_id int not null references users(id) on delete cascade`, `texto text not null`, `created_at timestamptz not null default now()`, `parent_id int references lab_comentarios(id) on delete set null` (agregada con `alter table ... add column if not exists`)
+- `lab_comentarios`: `id serial primary key`, `project_id text not null`, `user_id int not null references users(id) on delete cascade`, `texto text not null`, `created_at timestamptz not null default now()`, `parent_id int references lab_comentarios(id) on delete set null` y `es_docente boolean not null default false` (agregadas con `alter table ... add column if not exists`)
 
 ---
 
@@ -86,6 +88,7 @@ El servidor recibe `labUrl` en `register({ ..., labUrl })` (por defecto `https:/
           "autor": "Ana",
           "parent_id": null,
           "respuesta_a": null,
+          "es_docente": false,
           "es_creador": false,
           "created_at": "2026-11-30T20:00:00.000Z"
         }
@@ -112,7 +115,7 @@ El servidor recibe `labUrl` en `register({ ..., labUrl })` (por defecto `https:/
 
 - Validar `projectId` (`^[a-z0-9][a-z0-9-]{0,38}$`).
 - Body: `{ "texto": "string (1..400)", "parent_id": 4 }` (`parent_id` es opcional: el id del comentario que se responde).
-- Respuesta `201`: `{ "comentario": { ... } }` (incluye `es_creador`, `parent_id` y `respuesta_a`, el nombre de quien escribió el comentario respondido).
+- Respuesta `201`: `{ "comentario": { ... } }` (incluye `es_creador`, `es_docente`, `parent_id` y `respuesta_a`, el nombre de quien escribió el comentario respondido).
 - Error `400`: `projectId` inválido, texto vacío / mayor a 400 caracteres, o `parent_id` que no existe o es de otro proyecto.
 
 ### 4. Borrar un comentario

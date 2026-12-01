@@ -110,7 +110,7 @@ export default function register({ router, db, needUser, needCourse, wrap, broad
       db.query(`select project_id, tipo, count(*)::int as total from lab_reacciones group by project_id, tipo`),
       db.query(`select project_id, tipo from lab_reacciones where user_id = $1`, [req.user.id]),
       db.query(
-        `select c.id, c.project_id, c.texto, c.user_id, u.name as autor, c.parent_id, pu.name as respuesta_a, c.created_at
+        `select c.id, c.project_id, c.texto, c.user_id, u.name as autor, c.parent_id, pu.name as respuesta_a, c.es_docente, c.created_at
          from lab_comentarios c
          join users u on u.id = c.user_id
          left join lab_comentarios pc on pc.id = c.parent_id
@@ -197,9 +197,9 @@ export default function register({ router, db, needUser, needCourse, wrap, broad
     }
 
     const { rows } = await db.query(
-      `insert into lab_comentarios (project_id, user_id, texto, parent_id) values ($1, $2, $3, $4)
-       returning id, project_id, texto, user_id, parent_id, created_at`,
-      [projectId, req.user.id, texto, parentId]
+      `insert into lab_comentarios (project_id, user_id, texto, parent_id, es_docente) values ($1, $2, $3, $4, $5)
+       returning id, project_id, texto, user_id, parent_id, es_docente, created_at`,
+      [projectId, req.user.id, texto, parentId, req.user.role === "admin"]
     );
     const github = await githubDeUsuarios([req.user.id]);
     const comentario = {

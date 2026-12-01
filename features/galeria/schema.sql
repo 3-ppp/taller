@@ -23,3 +23,7 @@ create index if not exists lab_comentarios_project_idx on lab_comentarios (proje
 -- Respuestas: un comentario puede responder a otro del mismo proyecto. Si se borra el comentario
 -- original, la respuesta queda como comentario suelto (no se borran textos de otras personas).
 alter table lab_comentarios add column if not exists parent_id int references lab_comentarios(id) on delete set null;
+
+-- Comentarios del docente: se marca al guardar (con el rol de la sesión), así nunca hace falta
+-- leer columnas de `users` que no sean id y name.
+alter table lab_comentarios add column if not exists es_docente boolean not null default false;
