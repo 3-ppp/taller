@@ -159,8 +159,8 @@
       "kind": "text",
       "requiresFeatures": true,
       "steps": [
-        "Lean juntos features/<tu-feature>/CONTRACT.md y contesten las 3 decisiones rápidas de la pareja.",
-        "Escribí acá en pocas líneas qué ajustaron o qué punto tuvieron que aclarar para no pisarse."
+        "Con el Paso 1 del pedido a tu agente (o desde Features → Ver contrato), lean juntos features/<tu-feature>/CONTRACT.md y contesten las 3 decisiones rápidas de la pareja.",
+        "Escribí acá en pocas líneas qué acordaron o qué punto ajustaron del contrato antes de pasar al Paso 2."
       ]
     },
     {

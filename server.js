@@ -4,12 +4,29 @@
 // Showcase). Las claves de API por estudiante y el desbloqueo por módulos se quitaron para esta primera clase:
 // están en el historial de git (commit a53749c) por si se retoman.
 import express from "express";
-import { marked } from "marked";
+import { marked, Marked } from "marked";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { db as pool } from "./db.js";
+
+const escapeHtml = (s) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// Parser para CONTRACT.md: escapa HTML crudo y filtra links peligrosos por si un PR modifica el contrato.
+const safeMarked = new Marked({
+  renderer: {
+    html(token) {
+      return escapeHtml(typeof token === "string" ? token : token.raw || "");
+    },
+    link({ href, title, tokens }) {
+      const text = this.parser.parseInline(tokens);
+      if (!/^(https?:\/\/|\/|#)/i.test(href || "")) return text;
+      const t = title ? ` title="${escapeHtml(title)}"` : "";
+      return `<a href="${escapeHtml(href)}"${t} target="_blank" rel="noopener noreferrer">${text}</a>`;
+    },
+  },
+});
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
@@ -792,10 +809,28 @@ app.get("/api/features", needUser, needCourse, needFeatures, wrap(async (req, re
       hasApi: f.hasApi,
       hasPanel: await fileExists(path.join(dir, "panel.js")),
       hasCss: await fileExists(path.join(dir, "panel.css")),
+      hasContract: await fileExists(path.join(dir, "CONTRACT.md")),
     };
   }));
   res.set("Cache-Control", "no-store");
   res.json({ features: out });
+}));
+
+app.get("/api/features/:id/contract", needUser, needCourse, needFeatures, wrap(async (req, res) => {
+  const { id } = req.params;
+  if (!FEATURE_ID_RE.test(id)) return res.status(404).json({ error: "Función no encontrada" });
+  const feat = loadedFeatures.find((f) => f.id === id && !f.error);
+  if (!feat) return res.status(404).json({ error: "Función no encontrada" });
+  const target = path.join(FEATURES_DIR, id, "CONTRACT.md");
+  if (!(await fileExists(target))) return res.status(404).json({ error: "Esta feature todavía no tiene CONTRACT.md" });
+  const md = await fs.readFile(target, "utf8");
+  res.set("Cache-Control", "no-store");
+  res.json({
+    id: feat.id,
+    title: feat.title,
+    path: `features/${feat.id}/CONTRACT.md`,
+    html: safeMarked.parse(md),
+  });
 }));
 
 // Solo sirve panel.js y panel.css de features registradas (nunca routes.js ni schema.sql).

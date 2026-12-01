@@ -42,13 +42,13 @@ Además existe `features/_ejemplo/` (solo visible en local) como modelo de refer
 - **Persona A — Datos + API:** edita `schema.sql` y `routes.js` (y acuerda `CONTRACT.md` con B).
 - **Persona B — Frontend + UX:** edita `panel.js` y `panel.css` (y acuerda `CONTRACT.md` con A).
 
-## Cómo entregar (Fork + Pull Request)
+## Cómo trabajar y entregar (Contrato + Fork + PR)
 
-1. Hacé un **fork** de `3-ppp/taller` y trabajá en una rama (`feature-<id>-backend` o `feature-<id>-frontend`).
-2. Tocá **únicamente** los archivos de tu rol dentro de `features/<tu-feature>/`.
-3. Corré `npm test` y probalo en el navegador.
-4. Abrí el **Pull Request** hacia `3-ppp/taller`.
-5. **Revisión y merge:**
+1. Hacé un **fork** de `3-ppp/taller` y creá la rama de tu rol (`feature-<id>-backend` o `feature-<id>-frontend`).
+2. Leé `features/<tu-feature>/README.md` y revisá `CONTRACT.md` en pareja (**Paso 1**, antes de escribir código).
+3. Una vez acordado el contrato, implementá **únicamente** los archivos de tu rol dentro de `features/<tu-feature>/` (**Paso 2**).
+4. Corré `npm test` y probalo en el navegador con dos cuentas distintas.
+5. Abrí el **Pull Request** hacia `3-ppp/taller`:
    - Un robot verifica las reglas de carpeta, seguridad y tests.
    - **No hay auto-merge** porque ahora escribís código de servidor: tu compañero revisa el código y el docente lo incorpora a mano para desplegarlo en vivo.
 

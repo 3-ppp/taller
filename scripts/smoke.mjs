@@ -112,6 +112,9 @@ async function main() {
 
     const mod3 = await req("/api/modules/06-clase-3-app-en-equipo", { cookie: anaCookie });
     assert.equal(mod3.status, 200);
+    assert.ok(mod3.json.html.includes("CONTRACT.md"), "Falta sección de CONTRACT.md en módulo Clase 3");
+    assert.ok(mod3.json.html.includes("Paso 1"), "Falta Paso 1 en módulo Clase 3");
+    assert.ok(mod3.json.html.includes("Paso 2"), "Falta Paso 2 en módulo Clase 3");
     assert.equal(mod3.json.tasks.find((t) => t.key === "e6-equipo")?.requiresFeatures, true);
     assert.equal(mod3.json.tasks.find((t) => t.key === "e6-cierre")?.requiresFeatures, false);
 
@@ -126,11 +129,13 @@ async function main() {
     assert.equal(meOff.json.featuresActive, false);
 
     assert.equal((await req("/api/features", { cookie: anaCookie })).status, 403);
+    assert.equal((await req("/api/features/dudas/contract", { cookie: anaCookie })).status, 403);
     assert.equal((await req("/api/f/_ejemplo", { cookie: anaCookie })).status, 403);
     assert.equal((await req("/f/_ejemplo/panel.js", { cookie: anaCookie })).status, 403);
     assert.equal((await req("/api/tasks/e6-equipo/submit", { method: "POST", body: { content: "Pareja prueba" }, cookie: anaCookie })).status, 403);
 
     assert.equal((await req("/api/features", { cookie: docenteCookie })).status, 200);
+    assert.equal((await req("/api/features/dudas/contract", { cookie: docenteCookie })).status, 200);
     assert.equal((await req("/api/f/_ejemplo", { cookie: docenteCookie })).status, 200);
     assert.equal((await req("/f/_ejemplo/panel.js", { cookie: docenteCookie })).status, 200);
 
@@ -147,12 +152,20 @@ async function main() {
     const ids = feats.json.features.map((f) => f.id);
     for (const expected of ["dudas", "encuestas", "recursos", "glosario", "galeria", "_ejemplo"]) {
       assert.ok(ids.includes(expected), `Falta feature ${expected} en /api/features`);
+      const item = feats.json.features.find((f) => f.id === expected);
+      assert.equal(item.hasContract, true, `Falta hasContract en ${expected}`);
     }
     const ej = feats.json.features.find((f) => f.id === "_ejemplo");
     assert.equal(ej.hasApi, true);
     assert.equal(ej.hasPanel, true);
     assert.equal(ej.hasCss, true);
     console.log("✓ /api/features devuelve las 5 features y _ejemplo completo");
+
+    const contractOk = await req("/api/features/dudas/contract", { cookie: anaCookie });
+    assert.equal(contractOk.status, 200);
+    assert.ok(contractOk.json.html.includes("Decisiones rápidas de la pareja"), "Falta contenido de CONTRACT.md en dudas");
+    assert.equal((await req("/api/features/noexiste/contract", { cookie: anaCookie })).status, 404);
+    console.log("✓ Endpoint /api/features/:id/contract OK");
 
     // CRUD + permisos en _ejemplo
     const created = await req("/api/f/_ejemplo", { method: "POST", body: { texto: "Nota de prueba" }, cookie: anaCookie });

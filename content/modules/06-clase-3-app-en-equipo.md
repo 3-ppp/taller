@@ -33,7 +33,14 @@ Para no pisarse ni dentro de la pareja, dividen archivos desde el minuto cero:
 - **Persona A — Datos y API:** diseña las tablas en `schema.sql` y programa los endpoints en `routes.js`.
 - **Persona B — Frontend y UX:** diseña la pantalla en `panel.js` y `panel.css`, y la conecta con `fetch` (usando `api()` y `h()`).
 
-Los primeros **10 minutos** los dedican a leer juntos `features/<su-feature>/README.md` y acordar los detalles de `CONTRACT.md` (los endpoints y nombres exactos de los campos JSON).
+## El contrato de API (`CONTRACT.md`)
+
+- **Por qué existe:** cuando dos personas (y dos agentes) programan en paralelo sobre la misma feature, el riesgo principal es inventar nombres distintos (por ejemplo, si Persona A devuelve `titulo` y Persona B busca `title`, la pantalla queda vacía). `CONTRACT.md` es el acuerdo escrito compartido antes de empezar.
+- **Qué tiene adentro `features/<tu-feature>/CONTRACT.md`:**
+  1. **Las 3 decisiones rápidas de la pareja (10 min):** definiciones concretas que acuerdan entre los dos antes de escribir código.
+  2. **Las tablas sugeridas (`schema.sql`):** la base PostgreSQL que construye Persona A.
+  3. **Los endpoints y la forma exacta del JSON:** rutas (`/api/f/<tu-feature>...`), métodos HTTP (`GET`, `POST`, `PATCH`, `DELETE`), campos exactos que entran y salen, permisos y códigos de error (`400`, `403`, `404`, `409`).
+- **Cómo usarlo antes de programar:** primero hacen el fork, le piden al agente que les explique la feature según su rol y revisan juntos `CONTRACT.md` (también se puede leer directo desde **Features** → **Ver contrato** en esta misma plataforma). Después anotan lo acordado en la consigna **El contrato acordado** de abajo. Si deciden ajustar algún detalle dentro del archivo `CONTRACT.md`, conviene que lo guarde **Persona A** en su PR de Backend para evitar conflictos al integrar. **Recién cuando cerraron el contrato pasan al segundo pedido para ponerse a trabajar.**
 
 ## Cómo correr la app en tu compu
 
@@ -52,17 +59,35 @@ Abrí **http://localhost:3000** y entrá con cualquiera de estas cuentas (contra
 
 Si querés ver la feature de ejemplo completa para copiar su estructura, abrí **http://localhost:3000/#/f/_ejemplo**.
 
-## Pedidos listos para tu agente
+## Pedidos listos para tu agente (en 2 pasos)
 
-Cuando el docente active la etapa de creación de features en clase, arriba te va a aparecer la pestaña **Features** (`#/features`) con el estado en vivo de cada equipo y botones para copiar cada pedido ya completo. También podés copiarlo de acá abajo reemplazando `TU-FEATURE` por `dudas`, `encuestas`, `recursos`, `glosario` o `galeria`.
+Cuando el docente active la etapa de creación de features en clase, arriba te va a aparecer la pestaña **Features** (`#/features`) con el estado en vivo de cada equipo. Ahí podés elegir tu feature y tu rol para ver `CONTRACT.md` directo en la pantalla y copiar **Paso 1** y **Paso 2** en 1 clic. También podés copiarlos de acá abajo reemplazando `TU-FEATURE` por `dudas`, `encuestas`, `recursos`, `glosario` o `galeria`.
 
-### Si sos Persona A (Datos + API)
+### Paso 1: Fork, entender tu feature según tu rol y ver el contrato
 
-> Quiero trabajar en la feature `TU-FEATURE` del repositorio `3-ppp/taller`. Leé `AGENTS.md`, `features/_ejemplo/` y los archivos `README.md` y `CONTRACT.md` dentro de `features/TU-FEATURE/`. Hacé un fork de `3-ppp/taller`, creá la rama `feature-TU-FEATURE-backend`, implementá solo `schema.sql` y `routes.js` siguiendo el contrato, probá el servidor en local (`npm start`) y los endpoints con dos cuentas distintas, corré `npm test` y abrí un pull request.
+Mandá este primer pedido **antes de escribir código** (el agente prepara tu copia y te explica qué te toca hacer y qué dice `CONTRACT.md`):
 
-### Si sos Persona B (Frontend + UX)
+#### Si sos Persona A (Datos + API)
 
-> Quiero trabajar en la feature `TU-FEATURE` del repositorio `3-ppp/taller`. Leé `AGENTS.md`, `features/_ejemplo/` y los archivos `README.md` y `CONTRACT.md` dentro de `features/TU-FEATURE/`. Hacé un fork de `3-ppp/taller`, creá la rama `feature-TU-FEATURE-frontend`, implementá solo `panel.js` y `panel.css` usando `h()` y `api()` según el contrato (sin `innerHTML`), probalo en `http://localhost:3000/#/f/TU-FEATURE`, corré `npm test` y abrí un pull request cuando esté integrado con el backend.
+> Quiero trabajar en la feature `TU-FEATURE` del repositorio `3-ppp/taller` como Persona A (Datos + API). Hacé un fork de `3-ppp/taller`, clonalo y creá la rama `feature-TU-FEATURE-backend` (pedime confirmación antes de hacer el fork). Después leé `AGENTS.md`, `features/_ejemplo/` y los archivos `README.md` y `CONTRACT.md` dentro de `features/TU-FEATURE/`. Todavía no escribas código: explicame en español simple qué hace esta feature, qué me toca construir a mí como Persona A (`schema.sql` y `routes.js`) y mostrame el resumen de `CONTRACT.md`, incluyendo las 3 decisiones rápidas que tengo que acordar con mi compañero/a antes de empezar.
+
+#### Si sos Persona B (Frontend + UX)
+
+> Quiero trabajar en la feature `TU-FEATURE` del repositorio `3-ppp/taller` como Persona B (Frontend + UX). Hacé un fork de `3-ppp/taller`, clonalo y creá la rama `feature-TU-FEATURE-frontend` (pedime confirmación antes de hacer el fork). Después leé `AGENTS.md`, `features/_ejemplo/` y los archivos `README.md` y `CONTRACT.md` dentro de `features/TU-FEATURE/`. Todavía no escribas código: explicame en español simple qué hace esta feature, qué me toca construir a mí como Persona B (`panel.js` y `panel.css`) y mostrame el resumen de `CONTRACT.md`, incluyendo las 3 decisiones rápidas que tengo que acordar con mi compañero/a antes de empezar.
+
+> **Pausa en pareja (10 minutos):** pónganse de acuerdo en las 3 decisiones rápidas de `CONTRACT.md` y entreguen la consigna **El contrato acordado** acá abajo. Si ajustaron algo, cuéntenselo a su agente en el chat antes de mandar el Paso 2.
+
+### Paso 2: Ponerse a trabajar (implementar, probar y abrir PR)
+
+Una vez cerrado el contrato con tu pareja, mandale este segundo pedido **en la misma conversación** con tu agente:
+
+#### Si sos Persona A (Datos + API)
+
+> Ya acordamos `CONTRACT.md` en pareja (aplicá los ajustes que te indiqué recién, o seguí el contrato tal cual está si no cambiamos nada). Ahora sí, ponete a trabajar en la rama `feature-TU-FEATURE-backend`: implementá solo `schema.sql` y `routes.js` dentro de `features/TU-FEATURE/` respetando el contrato y las reglas de `AGENTS.md`. Probá el servidor en local (`npm start`) y los endpoints con dos cuentas distintas (`ana@taller.local` y `juan@taller.local`, clave `curso1234`), corré `npm test` y pedime confirmación antes de subir la rama y abrir el pull request.
+
+#### Si sos Persona B (Frontend + UX)
+
+> Ya acordamos `CONTRACT.md` en pareja (tené en cuenta los ajustes que te indiqué recién, o seguí el contrato tal cual está si no cambiamos nada). Ahora sí, ponete a trabajar en la rama `feature-TU-FEATURE-frontend`: implementá solo `panel.js` y `panel.css` dentro de `features/TU-FEATURE/` usando `h()` y `api()` según el contrato (sin `innerHTML`) y siguiendo `AGENTS.md`. Probalo en `http://localhost:3000/#/f/TU-FEATURE` (con datos de muestra mientras el backend no esté mergeado, y contra la API real apenas se integre), corré `npm test` y pedime confirmación antes de subir la rama y abrir el pull request.
 
 ## Entrega y revisión (acá no hay auto-merge)
 

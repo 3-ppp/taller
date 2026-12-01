@@ -553,11 +553,17 @@ async function adminPanelView() {
   );
 }
 
-function buildAgentPrompt(featureId, role) {
-  if (role === "A") {
-    return `Quiero trabajar en la feature ${featureId} del repositorio 3-ppp/taller. Leé AGENTS.md, features/_ejemplo/ y los archivos README.md y CONTRACT.md dentro de features/${featureId}/. Hacé un fork de 3-ppp/taller, creá la rama feature-${featureId}-backend, implementá solo schema.sql y routes.js siguiendo el contrato, probá el servidor en local (npm start) y los endpoints con dos cuentas distintas, corré npm test y abrí un pull request.`;
+function buildAgentPrompt(featureId, role, step) {
+  if (step === 1) {
+    if (role === "A") {
+      return `Quiero trabajar en la feature ${featureId} del repositorio 3-ppp/taller como Persona A (Datos + API). Hacé un fork de 3-ppp/taller, clonalo y creá la rama feature-${featureId}-backend (pedime confirmación antes de hacer el fork). Después leé AGENTS.md, features/_ejemplo/ y los archivos README.md y CONTRACT.md dentro de features/${featureId}/. Todavía no escribas código: explicame en español simple qué hace esta feature, qué me toca construir a mí como Persona A (schema.sql y routes.js) y mostrame el resumen de CONTRACT.md, incluyendo las 3 decisiones rápidas que tengo que acordar con mi compañero/a antes de empezar.`;
+    }
+    return `Quiero trabajar en la feature ${featureId} del repositorio 3-ppp/taller como Persona B (Frontend + UX). Hacé un fork de 3-ppp/taller, clonalo y creá la rama feature-${featureId}-frontend (pedime confirmación antes de hacer el fork). Después leé AGENTS.md, features/_ejemplo/ y los archivos README.md y CONTRACT.md dentro de features/${featureId}/. Todavía no escribas código: explicame en español simple qué hace esta feature, qué me toca construir a mí como Persona B (panel.js y panel.css) y mostrame el resumen de CONTRACT.md, incluyendo las 3 decisiones rápidas que tengo que acordar con mi compañero/a antes de empezar.`;
   }
-  return `Quiero trabajar en la feature ${featureId} del repositorio 3-ppp/taller. Leé AGENTS.md, features/_ejemplo/ y los archivos README.md y CONTRACT.md dentro de features/${featureId}/. Hacé un fork de 3-ppp/taller, creá la rama feature-${featureId}-frontend, implementá solo panel.js y panel.css usando h() y api() según el contrato (sin innerHTML), probalo en http://localhost:3000/#/f/${featureId}, corré npm test y abrí un pull request cuando esté integrado con el backend.`;
+  if (role === "A") {
+    return `Ya acordamos CONTRACT.md en pareja (aplicá los ajustes que te indiqué recién, o seguí el contrato tal cual está si no cambiamos nada). Ahora sí, ponete a trabajar en la rama feature-${featureId}-backend: implementá solo schema.sql y routes.js dentro de features/${featureId}/ respetando el contrato y las reglas de AGENTS.md. Probá el servidor en local (npm start) y los endpoints con dos cuentas distintas (ana@taller.local y juan@taller.local, clave curso1234), corré npm test y pedime confirmación antes de subir la rama y abrir el pull request.`;
+  }
+  return `Ya acordamos CONTRACT.md en pareja (tené en cuenta los ajustes que te indiqué recién, o seguí el contrato tal cual está si no cambiamos nada). Ahora sí, ponete a trabajar en la rama feature-${featureId}-frontend: implementá solo panel.js y panel.css dentro de features/${featureId}/ usando h() y api() según el contrato (sin innerHTML) y siguiendo AGENTS.md. Probalo en http://localhost:3000/#/f/${featureId} (con datos de muestra mientras el backend no esté mergeado, y contra la API real apenas se integre), corré npm test y pedime confirmación antes de subir la rama y abrir el pull request.`;
 }
 
 async function featuresHubView() {
@@ -584,7 +590,9 @@ async function featuresHubView() {
         h("strong", {}, f.title), " ",
         h("code", {}, `features/${f.id}/`),
         h("p", { class: "muted", style: "margin:6px 0 0" }, f.description)),
-      f.hasPanel ? h("a", { href: `#/f/${f.id}` }, "Abrir →") : []),
+      h("div", { class: "row" },
+        f.hasContract ? h("a", { href: `#/f/${f.id}/contrato` }, "Ver contrato") : [],
+        f.hasPanel ? h("a", { href: `#/f/${f.id}` }, "Abrir →") : [])),
     h("div", { class: "row", style: "margin-top:12px" },
       h("span", { class: "badge " + (f.hasApi ? "ok" : "off") }, f.hasApi ? "Backend (API) ✓" : "Backend pendiente"),
       h("span", { class: "badge " + (f.hasPanel ? "ok" : "off") }, f.hasPanel ? "Frontend (Pantalla) ✓" : "Frontend pendiente"))));
@@ -600,29 +608,66 @@ async function featuresHubView() {
   const select = h("select", { id: "feat-prompt-select" },
     options.map((f) => h("option", { value: f.id }, `${f.id} — ${f.title}`)));
 
-  const copyPromptBtn = (label, role) => {
-    const b = h("button", { type: "button", class: role === "B" ? "ghost" : "", onclick: async () => {
-      const ok = await copyText(buildAgentPrompt(select.value, role));
+  let selectedRole = "A";
+  const roleInputs = [
+    ["A", "Persona A — Datos + API"],
+    ["B", "Persona B — Frontend + UX"],
+  ].map(([val, label]) => {
+    const input = h("input", { type: "radio", name: "feat-role", value: val, checked: val === selectedRole ? "" : false });
+    input.addEventListener("change", () => {
+      if (input.checked) { selectedRole = val; updatePrompts(); }
+    });
+    return h("label", { class: "opt" }, input, label);
+  });
+
+  const branchCode = h("code");
+  const filesCode = h("code");
+  const contractLink = h("a", { href: `#/f/${options[0].id}/contrato` }, "Ver CONTRACT.md →");
+  const metaLine = h("p", { class: "muted small-note" },
+    "Rama: ", branchCode, " · Archivos: ", filesCode, " · ", contractLink);
+
+  const step1Box = h("p", { class: "prompt-box" });
+  const step2Box = h("p", { class: "prompt-box" });
+
+  const updatePrompts = () => {
+    const id = select.value;
+    branchCode.textContent = `feature-${id}-${selectedRole === "A" ? "backend" : "frontend"}`;
+    filesCode.textContent = selectedRole === "A" ? "schema.sql, routes.js" : "panel.js, panel.css";
+    contractLink.setAttribute("href", `#/f/${id}/contrato`);
+    step1Box.textContent = buildAgentPrompt(id, selectedRole, 1);
+    step2Box.textContent = buildAgentPrompt(id, selectedRole, 2);
+  };
+
+  const copyPromptBtn = (label, step, ghost) => {
+    const b = h("button", { type: "button", class: ghost ? "ghost" : "", onclick: async () => {
+      const ok = await copyText(buildAgentPrompt(select.value, selectedRole, step));
       b.textContent = ok ? "¡Copiado!" : "No se pudo copiar";
       setTimeout(() => (b.textContent = label), 2000);
     } }, label);
     return b;
   };
-  const promptPreview = h("p", { class: "muted small-note" }, buildAgentPrompt(options[0].id, "A"));
-  select.addEventListener("change", () => {
-    promptPreview.textContent = `Rama: feature-${select.value}-backend / feature-${select.value}-frontend · Carpeta: features/${select.value}/`;
-  });
-  promptPreview.textContent = `Rama: feature-${select.value}-backend / feature-${select.value}-frontend · Carpeta: features/${select.value}/`;
+
+  select.addEventListener("change", updatePrompts);
+  updatePrompts();
 
   const promptsCard = h("div", { class: "card" },
     h("strong", {}, "Pedidos listos para tu agente"),
-    h("p", { class: "muted" }, "Elegí la feature de tu pareja y copiá el pedido según tu rol."),
+    h("p", { class: "muted" }, "Trabajá en 2 pasos en la misma conversación con tu agente: primero el fork, entender tu feature según tu rol y ver CONTRACT.md; después, ponerse a trabajar."),
     h("label", { for: "feat-prompt-select" }, "Feature asignada"),
     select,
-    promptPreview,
-    h("div", { class: "row", style: "margin-top:14px" },
-      copyPromptBtn("Copiar pedido Persona A (Datos + API)", "A"),
-      copyPromptBtn("Copiar pedido Persona B (Frontend + UX)", "B")));
+    h("label", {}, "Tu rol"),
+    h("div", { class: "row scale" }, roleInputs),
+    metaLine,
+    h("div", { class: "prompt-step" },
+      h("p", { class: "kicker" }, "Paso 1 · Fork, entender la feature y ver el contrato"),
+      h("p", { class: "muted small-note" }, "Todavía no escribe código: prepara el fork y la rama, te explica tu rol y repasa las 3 decisiones rápidas de CONTRACT.md."),
+      step1Box,
+      copyPromptBtn("Copiar Paso 1", 1, false)),
+    h("div", { class: "prompt-step" },
+      h("p", { class: "kicker" }, "Paso 2 · Ponerse a trabajar"),
+      h("p", { class: "muted small-note" }, "Mandalo en la misma conversación cuando ya acordaron CONTRACT.md en pareja y cargaron la consigna."),
+      step2Box,
+      copyPromptBtn("Copiar Paso 2", 2, true)));
 
   show(
     h("a", { href: "#/" }, "← Volver"),
@@ -633,6 +678,26 @@ async function featuresHubView() {
     h("p", { class: "muted" }, "Cada pareja trabaja en su carpeta dentro de ", h("code", {}, "3-ppp/taller"), ". Cuando se incorporan los cambios, los estados pasan a verde."),
     featureCards,
     promptsCard
+  );
+}
+
+async function featureContractView(id) {
+  if (!featuresActive && me.role !== "admin") {
+    show(
+      h("a", { href: "#/" }, "← Volver"),
+      lockedFeaturesCard("Etapa de creación de features en espera", "El docente va a activar esta etapa cuando empiece la práctica de la Clase 3.")
+    );
+    return;
+  }
+  const data = await api(`/api/features/${id}/contract`);
+  const prose = h("div", { class: "prose" });
+  prose.innerHTML = data.html; // markdown de CONTRACT.md saneado en el servidor
+  show(
+    h("div", { class: "row between", style: "align-items:center" },
+      h("a", { href: "#/features" }, "← Volver a Features"),
+      h("a", { href: "#/m/06-clase-3-app-en-equipo" }, "Ir a la guía y consignas")),
+    h("p", { class: "muted small-note" }, h("code", {}, data.path)),
+    prose
   );
 }
 
@@ -681,10 +746,12 @@ async function route() {
   if (!me) return authView();
   try {
     const m = location.hash.match(/^#\/m\/([\w-]+)/);
-    const feat = location.hash.match(/^#\/f\/([a-z0-9_-]+)/);
+    const featContract = location.hash.match(/^#\/f\/([a-z0-9_-]+)\/contrato$/);
+    const feat = location.hash.match(/^#\/f\/([a-z0-9_-]+)$/);
     if (me.role !== "admin" && !courseActive) await registroView();
     else if (m) await moduleView(m[1]);
     else if (location.hash === "#/features") await featuresHubView();
+    else if (featContract) await featureContractView(featContract[1]);
     else if (feat) await featureView(feat[1]);
     else if (location.hash === "#/showcase") await showcaseView();
     else if (location.hash === "#/panel" && me.role === "admin") await adminPanelView();
