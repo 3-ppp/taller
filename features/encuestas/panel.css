@@ -1,0 +1,241 @@
+/* Estilos exclusivos de la feature "encuestas" (encerrados bajo [data-feature="encuestas"]). */
+[data-feature="encuestas"] .enc-header {
+  align-items: flex-end;
+  margin-bottom: 8px;
+}
+[data-feature="encuestas"] .enc-header h1 {
+  margin-bottom: 6px;
+}
+[data-feature="encuestas"] .enc-desc {
+  margin: 0;
+}
+
+/* Formulario del docente */
+[data-feature="encuestas"] .enc-form-card {
+  border-left: 3px solid var(--accent);
+}
+[data-feature="encuestas"] .enc-form-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+[data-feature="encuestas"] .enc-form-opt-row input {
+  font-family: var(--sans);
+}
+[data-feature="encuestas"] .enc-form-actions {
+  margin-top: 12px;
+}
+
+/* Filtros y encabezados de sección (Abiertas / Cerradas) */
+[data-feature="encuestas"] .enc-filters {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 18px 0 4px;
+}
+[data-feature="encuestas"] .enc-filter-btn {
+  padding: 5px 12px;
+  font-family: var(--mono);
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  background: var(--paper);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+[data-feature="encuestas"] .enc-filter-btn:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+  background: var(--paper);
+}
+[data-feature="encuestas"] .enc-filter-btn.is-active {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+[data-feature="encuestas"] .enc-sec-title {
+  margin: 22px 0 10px;
+  padding-top: 12px;
+}
+[data-feature="encuestas"] .enc-sec-title:first-child {
+  margin-top: 12px;
+  border-top: 0;
+  padding-top: 0;
+}
+[data-feature="encuestas"] .enc-sec-closed {
+  color: var(--muted);
+}
+
+/* Tarjeta de encuesta */
+[data-feature="encuestas"] .enc-card {
+  border-left: 3px solid var(--accent);
+}
+[data-feature="encuestas"] .enc-card.enc-cerrada {
+  border-left-color: var(--muted);
+  border-style: dashed;
+  border-left-style: solid;
+}
+[data-feature="encuestas"] .enc-head {
+  align-items: center;
+  margin-bottom: 10px;
+}
+[data-feature="encuestas"] .enc-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+[data-feature="encuestas"] .enc-meta-text {
+  font-family: var(--mono);
+  font-size: .78rem;
+}
+[data-feature="encuestas"] .enc-badge-open {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+[data-feature="encuestas"] .enc-badge-closed {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+[data-feature="encuestas"] .enc-close-btn {
+  padding: 5px 11px;
+  font-size: .8rem;
+}
+[data-feature="encuestas"] .enc-pregunta {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+}
+[data-feature="encuestas"] .enc-hint {
+  margin: 0 0 12px;
+  font-size: .88rem;
+}
+[data-feature="encuestas"] .enc-toast {
+  margin: 0 0 12px;
+  padding: 7px 11px;
+  border: 1px solid var(--ok);
+  border-left: 3px solid var(--ok);
+  background: color-mix(in srgb, var(--ok) 10%, var(--bg));
+  color: var(--ok);
+  font-family: var(--mono);
+  font-size: .78rem;
+  font-weight: 700;
+  animation: enc-fade-in .28s ease-out;
+}
+@keyframes enc-fade-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+[data-feature="encuestas"] .enc-card-err {
+  margin: 8px 0 0;
+  min-height: 0;
+}
+
+/* Opciones, relleno proporcional, ganadora y barras de porcentaje */
+[data-feature="encuestas"] .enc-opciones {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+[data-feature="encuestas"] .enc-opt {
+  position: relative;
+  overflow: hidden;
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 11px 13px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font-weight: 400;
+}
+[data-feature="encuestas"] .enc-opt-inner {
+  position: relative;
+  z-index: 1;
+}
+[data-feature="encuestas"] .enc-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  transition: width .55s cubic-bezier(.22, 1, .36, 1);
+}
+[data-feature="encuestas"] .enc-opt.is-mine .enc-fill {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+[data-feature="encuestas"] .enc-opt-btn {
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s, background .15s;
+}
+[data-feature="encuestas"] .enc-opt-btn:hover:not(:disabled) {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--ink);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+[data-feature="encuestas"] .enc-opt-static.is-leader {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+[data-feature="encuestas"] .enc-opt-static.is-mine {
+  border-color: var(--ok);
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+[data-feature="encuestas"] .enc-opt-top {
+  align-items: baseline;
+  gap: 12px;
+}
+[data-feature="encuestas"] .enc-opt-texto {
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+[data-feature="encuestas"] .enc-my-badge {
+  font-size: .68rem;
+}
+[data-feature="encuestas"] .enc-win-badge {
+  font-size: .68rem;
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--paper);
+}
+[data-feature="encuestas"] .enc-opt-stats {
+  font-family: var(--mono);
+  font-size: .82rem;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+[data-feature="encuestas"] .enc-opt-stats.is-leader {
+  color: var(--accent);
+}
+[data-feature="encuestas"] .enc-opt-static.is-mine .enc-opt-stats.is-leader {
+  color: var(--ok);
+}
+[data-feature="encuestas"] .enc-opt-cta {
+  font-family: var(--mono);
+  font-size: .78rem;
+  color: var(--accent);
+  font-weight: 700;
+  white-space: nowrap;
+}
+[data-feature="encuestas"] .enc-bar {
+  height: 7px;
+  margin-top: 8px;
+}
+[data-feature="encuestas"] .enc-bar > i {
+  transition: width .55s cubic-bezier(.22, 1, .36, 1);
+}
+[data-feature="encuestas"] .enc-opt-static.is-mine .enc-bar > i {
+  background: var(--ok);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-feature="encuestas"] .enc-toast {
+    animation: none;
+  }
+}
