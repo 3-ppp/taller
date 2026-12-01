@@ -19,3 +19,7 @@ create table if not exists lab_comentarios (
 );
 
 create index if not exists lab_comentarios_project_idx on lab_comentarios (project_id, created_at);
+
+-- Respuestas: un comentario puede responder a otro del mismo proyecto. Si se borra el comentario
+-- original, la respuesta queda como comentario suelto (no se borran textos de otras personas).
+alter table lab_comentarios add column if not exists parent_id int references lab_comentarios(id) on delete set null;

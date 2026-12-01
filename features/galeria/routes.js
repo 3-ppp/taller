@@ -110,9 +110,11 @@ export default function register({ router, db, needUser, needCourse, wrap, broad
       db.query(`select project_id, tipo, count(*)::int as total from lab_reacciones group by project_id, tipo`),
       db.query(`select project_id, tipo from lab_reacciones where user_id = $1`, [req.user.id]),
       db.query(
-        `select c.id, c.project_id, c.texto, c.user_id, u.name as autor, c.created_at
+        `select c.id, c.project_id, c.texto, c.user_id, u.name as autor, c.parent_id, pu.name as respuesta_a, c.created_at
          from lab_comentarios c
          join users u on u.id = c.user_id
+         left join lab_comentarios pc on pc.id = c.parent_id
+         left join users pu on pu.id = pc.user_id
          order by c.created_at asc, c.id asc`
       ),
     ]);
@@ -176,13 +178,36 @@ export default function register({ router, db, needUser, needCourse, wrap, broad
     if (!texto || texto.length > 400) {
       return res.status(400).json({ error: "Escribí un comentario de hasta 400 caracteres" });
     }
+
+    // Respuesta opcional a otro comentario del mismo proyecto
+    let parentId = null;
+    let respuestaA = null;
+    const rawParent = req.body?.parent_id;
+    if (rawParent !== undefined && rawParent !== null && rawParent !== "") {
+      parentId = Number(rawParent);
+      if (!Number.isInteger(parentId) || parentId <= 0) return res.status(400).json({ error: "Comentario a responder inválido" });
+      const padre = await db.query(
+        `select c.project_id, u.name as autor from lab_comentarios c join users u on u.id = c.user_id where c.id = $1`,
+        [parentId]
+      );
+      if (!padre.rows[0] || padre.rows[0].project_id !== projectId) {
+        return res.status(400).json({ error: "El comentario que querés responder no existe en este proyecto" });
+      }
+      respuestaA = padre.rows[0].autor;
+    }
+
     const { rows } = await db.query(
-      `insert into lab_comentarios (project_id, user_id, texto) values ($1, $2, $3)
-       returning id, project_id, texto, user_id, created_at`,
-      [projectId, req.user.id, texto]
+      `insert into lab_comentarios (project_id, user_id, texto, parent_id) values ($1, $2, $3, $4)
+       returning id, project_id, texto, user_id, parent_id, created_at`,
+      [projectId, req.user.id, texto, parentId]
     );
     const github = await githubDeUsuarios([req.user.id]);
-    const comentario = { ...rows[0], autor: req.user.name, es_creador: github.get(req.user.id) === projectId };
+    const comentario = {
+      ...rows[0],
+      autor: req.user.name,
+      respuesta_a: respuestaA,
+      es_creador: github.get(req.user.id) === projectId,
+    };
     broadcast({ name: req.user.name, task: `Galería: comentario en ${projectId}`, kind: "text", content: texto, at: new Date().toISOString() });
     res.status(201).json({ comentario });
   }));
