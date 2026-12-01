@@ -121,6 +121,11 @@
   font-size: .85rem;
   font-weight: 600;
 }
+[data-feature="galeria"] .galeria-docente {
+  color: var(--ok);
+  font-size: .85rem;
+  font-weight: 600;
+}
 [data-feature="galeria"] .galeria-contador {
   font-family: var(--mono);
   font-size: .78rem;

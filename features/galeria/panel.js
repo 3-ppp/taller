@@ -136,6 +136,7 @@ export async function mount({ root, api, h, me, feature }) {
         h("div", { class: "row between" },
           h("div", {},
             h("strong", {}, c.autor),
+            c.es_docente ? h("span", { class: "galeria-docente" }, " (docente)") : [],
             c.es_creador ? h("span", { class: "galeria-creador" }, " (creador de la app)") : [],
             h("span", { class: "muted galeria-fecha" }, fecha(c.created_at))),
           h("div", { class: "row galeria-comentario-acciones" },
