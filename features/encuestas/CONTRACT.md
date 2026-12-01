@@ -2,12 +2,11 @@
 
 Base de la ruta: `/api/f/encuestas`
 
-## Decisiones rápidas de la pareja (10 min)
+## Decisiones acordadas
 
-Antes de empezar, pónganse de acuerdo en estos 3 puntos:
-1. **¿El voto es único y definitivo o se puede cambiar?** (Por defecto: único y definitivo con `409` si ya votaste).
-2. **¿Quién puede crear encuestas?** ¿Cualquier estudiante o solo el docente? (Por defecto: cualquier persona logueada).
-3. **¿Se ven los porcentajes antes de votar?** (Por defecto: sí, siempre visibles).
+1. **Voto único y definitivo:** cada persona puede votar una sola vez por encuesta; un segundo intento devuelve `409` (`unique(encuesta_id, user_id)`).
+2. **Creación restringida al docente:** solo usuarios con rol `admin` pueden crear encuestas (`POST /api/f/encuestas` devuelve `403` para estudiantes).
+3. **Resultados ocultos hasta votar:** para estudiantes, los conteos y porcentajes por opción permanecen ocultos (`resultados_visibles: false`, `votos: null`) hasta que voten o hasta que la encuesta se cierre. El docente (`admin`) ve los resultados en vivo.
 
 ---
 
@@ -38,6 +37,7 @@ Antes de empezar, pónganse de acuerdo en estos 3 puntos:
       "autor": "Pedro (docente)",
       "total_votos": 5,
       "mi_voto": 12,
+      "resultados_visibles": true,
       "created_at": "2026-11-30T20:00:00.000Z",
       "opciones": [
         { "id": 11, "texto": "Automatizaciones", "votos": 2 },
@@ -48,13 +48,17 @@ Antes de empezar, pónganse de acuerdo en estos 3 puntos:
 }
 ```
 
+- Cuando `resultados_visibles` es `false` (estudiante que aún no votó en una encuesta abierta), cada opción devuelve `"votos": null`.
+
 ### 2. Crear una encuesta
 
 `POST /api/f/encuestas`
 
+- Permisos: solo el docente (`req.user.role === "admin"`). Devuelve `403` si intenta crear un estudiante.
 - Body: `{ "pregunta": "string (1..180)", "opciones": ["Opción 1", "Opción 2"] }` (entre 2 y 6 opciones de hasta 100 caracteres cada una).
 - Respuesta `201`: `{ "encuesta": { ... } }`
 - Error `400`: si falta la pregunta o la cantidad/texto de opciones no es válida.
+- Error `403`: si la intenta crear alguien que no es docente.
 
 ### 3. Votar una opción
 
