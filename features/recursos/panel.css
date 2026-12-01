@@ -1,0 +1,125 @@
+/* Banco de recursos (Persona B): todo encerrado bajo [data-feature="recursos"]. */
+
+/* Formulario */
+[data-feature="recursos"] .recursos-form h2 {
+  margin-top: 0;
+}
+[data-feature="recursos"] .recursos-campos {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) 3fr;
+  gap: 0 12px;
+}
+[data-feature="recursos"] .recursos-form textarea {
+  resize: vertical;
+  min-height: 96px;
+}
+[data-feature="recursos"] .recursos-acciones-form {
+  margin-top: 14px;
+}
+
+/* Búsqueda y filtros */
+[data-feature="recursos"] .recursos-filtros {
+  margin: 24px 0 8px;
+  display: grid;
+  gap: 10px;
+}
+[data-feature="recursos"] .recursos-cats {
+  gap: 6px;
+}
+[data-feature="recursos"] .recursos-cats button {
+  padding: 6px 14px;
+}
+[data-feature="recursos"] .recursos-cats button[aria-pressed="true"],
+[data-feature="recursos"] .recursos-cats button[aria-pressed="true"]:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+[data-feature="recursos"] .recursos-estado {
+  font-family: var(--mono);
+  font-size: .8rem;
+  margin: 8px 0 0;
+}
+
+/* Tarjetas */
+[data-feature="recursos"] .recursos-item {
+  border-left: 3px solid var(--line);
+}
+[data-feature="recursos"] .recursos-item.cat-prompt { border-left-color: var(--accent); }
+[data-feature="recursos"] .recursos-item.cat-herramienta { border-left-color: var(--ok); }
+[data-feature="recursos"] .recursos-item.cat-guia { border-left-color: var(--ink); }
+
+[data-feature="recursos"] .recursos-badge.cat-prompt { border-color: var(--accent); color: var(--accent); }
+[data-feature="recursos"] .recursos-badge.cat-herramienta { border-color: var(--ok); color: var(--ok); }
+[data-feature="recursos"] .recursos-badge.cat-guia { border-color: var(--ink); color: var(--ink); }
+
+[data-feature="recursos"] .recursos-titulo {
+  font-family: var(--sans);
+  font-size: 1.15rem;
+  font-weight: 650;
+  letter-spacing: -.01em;
+  text-transform: none;
+  color: var(--ink);
+  margin: 10px 0 2px;
+  overflow-wrap: anywhere;
+}
+[data-feature="recursos"] .recursos-meta {
+  font-size: .85rem;
+  margin: 0;
+}
+[data-feature="recursos"] .recursos-texto {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 12px 0;
+}
+
+/* Bloque de prompt: monoespaciado y fácil de leer */
+[data-feature="recursos"] .recursos-prompt {
+  font-family: var(--mono);
+  font-size: .9rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  padding: 12px 14px;
+  margin: 12px 0;
+}
+[data-feature="recursos"] .recursos-enlace {
+  margin: 0 0 12px;
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+
+/* Botones de cada tarjeta */
+[data-feature="recursos"] .recursos-acciones {
+  gap: 8px;
+}
+[data-feature="recursos"] .recursos-acciones button {
+  padding: 6px 14px;
+}
+[data-feature="recursos"] button.recursos-util.activo,
+[data-feature="recursos"] button.recursos-util.activo:hover {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: var(--paper);
+}
+[data-feature="recursos"] button.recursos-copiar.copiado {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+[data-feature="recursos"] button.recursos-borrar {
+  margin-left: auto;
+}
+[data-feature="recursos"] button.recursos-borrar.confirmar,
+[data-feature="recursos"] button.recursos-borrar.confirmar:hover {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+@media (max-width: 560px) {
+  [data-feature="recursos"] .recursos-campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
