@@ -9,6 +9,11 @@ Antes de empezar, pónganse de acuerdo en estos 3 puntos:
 2. **Orden de la lista:** ¿Ordenamos primero por más votos ("Me sirvió") o por los más recientes?
 3. **URL:** ¿Opcional para todos, o obligatoria cuando la categoría es `"herramienta"` / `"guia"`?
 
+**Lo que acordamos:**
+1. Categorías: solo `"prompt"`, `"herramienta"` y `"guia"`.
+2. Orden: los más recientes primero (`created_at desc`).
+3. URL: opcional para todas las categorías; si viene, debe empezar con `http://` o `https://`.
+
 ---
 
 ## Tablas sugeridas (`schema.sql`)
@@ -26,6 +31,8 @@ Antes de empezar, pónganse de acuerdo en estos 3 puntos:
 
 - `q` (opcional): busca en `titulo` y `contenido` (case-insensitive con `ILIKE`).
 - `categoria` (opcional): `"prompt" | "herramienta" | "guia"`
+- Orden: los más recientes primero.
+- Error `400`: si `categoria` no es una de las 3 permitidas.
 - Respuesta `200`:
 
 ```json
@@ -51,7 +58,7 @@ Antes de empezar, pónganse de acuerdo en estos 3 puntos:
 
 `POST /api/f/recursos`
 
-- Body: `{ "categoria": "prompt", "titulo": "string (1..120)", "contenido": "string (1..2000)", "url": "https://... (opcional)" }`
+- Body: `{ "categoria": "prompt", "titulo": "string (1..120)", "contenido": "string (1..2000)", "url": "https://... (opcional, hasta 500)" }`
 - Si `url` viene no vacía, debe empezar con `http://` o `https://`.
 - Respuesta `201`: `{ "recurso": { ... } }`
 - Error `400`: categoría inválida, falta título/contenido o URL inválida.
