@@ -9,6 +9,12 @@ Antes de empezar, pónganse de acuerdo en estos 3 puntos:
 2. **Orden de la galería:** ¿Por más reacciones, por más commits, o como vienen del Lab?
 3. **Vista previa:** ¿Iframe en todas las tarjetas (como el Showcase) o botón para expandir?
 
+### Lo que acordamos
+
+1. **Reacciones:** las 3 originales más 2 nuevas: `["creativo", "util", "prolijo", "defectuoso", "mal_diseno"]`. En pantalla: **Creativo**, **Útil**, **Prolijo**, **Defectuoso** y **Mal diseño**.
+2. **Orden de la galería:** como vienen del Lab (sin reordenar).
+3. **Vista previa:** cada tarjeta tiene un botón **"Ver vista previa"** que muestra u oculta el `<iframe sandbox>`. El iframe se crea solo cuando se expande.
+
 ---
 
 ## Fuente externa: API del Lab
@@ -62,7 +68,7 @@ El servidor recibe `labUrl` en `register({ ..., labUrl })` (por defecto `https:/
       "descripcion": "Un juego de preguntas sobre fútbol...",
       "commits": 5,
       "url": "https://lab.puaj.club/p/zipigonzalez/",
-      "reacciones": { "creativo": 3, "util": 1, "prolijo": 2 },
+      "reacciones": { "creativo": 3, "util": 1, "prolijo": 2, "defectuoso": 0, "mal_diseno": 1 },
       "mis_reacciones": ["creativo"],
       "comentarios": [
         {
@@ -84,9 +90,9 @@ El servidor recibe `labUrl` en `register({ ..., labUrl })` (por defecto `https:/
 `POST /api/f/galeria/:projectId/reaccion`
 
 - Validar `projectId` (`^[a-z0-9][a-z0-9-]{0,38}$`).
-- Body: `{ "tipo": "creativo" }` (`"creativo" | "util" | "prolijo"`).
+- Body: `{ "tipo": "creativo" }` (`"creativo" | "util" | "prolijo" | "defectuoso" | "mal_diseno"`).
 - Toggle: si ya existe `(projectId, req.user.id, tipo)` la borra; si no existe la inserta.
-- Respuesta `200`: `{ "ok": true, "activa": true, "reacciones": { "creativo": 4, "util": 1, "prolijo": 2 }, "mis_reacciones": ["creativo"] }`
+- Respuesta `200`: `{ "ok": true, "activa": true, "reacciones": { "creativo": 4, "util": 1, "prolijo": 2, "defectuoso": 0, "mal_diseno": 1 }, "mis_reacciones": ["creativo"] }`
 - Error `400`: `projectId` o `tipo` inválido.
 
 ### 3. Comentar un proyecto
