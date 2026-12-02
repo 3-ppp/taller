@@ -1,0 +1,238 @@
+/* Estilos exclusivos de la feature "glosario" (encerrados bajo [data-feature="glosario"]). */
+[data-feature="glosario"] .glo-header {
+  align-items: flex-end;
+  margin-bottom: 10px;
+}
+[data-feature="glosario"] .glo-header h1 {
+  margin-bottom: 6px;
+}
+[data-feature="glosario"] .glo-desc {
+  margin: 0;
+}
+
+/* Formulario de nuevo término */
+[data-feature="glosario"] .glo-form-card {
+  border-left: 3px solid var(--accent);
+}
+[data-feature="glosario"] .glo-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px;
+  gap: 12px;
+}
+[data-feature="glosario"] .glo-form-actions {
+  align-items: center;
+  margin-top: 8px;
+}
+[data-feature="glosario"] .glo-small {
+  font-size: .85rem;
+}
+
+/* Barra de búsqueda, clases e índice alfabético A-Z */
+[data-feature="glosario"] .glo-toolbar {
+  padding: 16px 18px;
+}
+[data-feature="glosario"] .glo-search-row {
+  margin-bottom: 12px;
+}
+[data-feature="glosario"] .glo-search-input {
+  font-family: var(--sans);
+}
+[data-feature="glosario"] .glo-clear-btn {
+  padding: 8px 12px;
+  font-size: .82rem;
+}
+[data-feature="glosario"] .glo-clases {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+[data-feature="glosario"] .glo-pill {
+  padding: 5px 12px;
+  font-family: var(--mono);
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+[data-feature="glosario"] .glo-pill:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+  background: var(--bg);
+}
+[data-feature="glosario"] .glo-pill.is-active {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+[data-feature="glosario"] .glo-alpha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+[data-feature="glosario"] .glo-letter {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  font-family: var(--mono);
+  font-size: .75rem;
+  font-weight: 700;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+[data-feature="glosario"] .glo-letter-all {
+  padding: 0 10px;
+  text-transform: uppercase;
+}
+[data-feature="glosario"] .glo-letter:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--bg);
+}
+[data-feature="glosario"] .glo-letter.is-active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+[data-feature="glosario"] .glo-letter:disabled {
+  opacity: .32;
+  color: var(--muted);
+  background: transparent;
+}
+
+/* Barra de conteo */
+[data-feature="glosario"] .glo-status {
+  align-items: center;
+  margin: 14px 0 4px;
+}
+[data-feature="glosario"] .glo-count {
+  font-family: var(--mono);
+  font-size: .78rem;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+[data-feature="glosario"] .glo-reset-btn {
+  padding: 4px 10px;
+  font-size: .78rem;
+}
+
+/* Tarjeta de término */
+[data-feature="glosario"] .glo-card {
+  border-left: 3px solid var(--accent);
+}
+[data-feature="glosario"] .glo-card-head {
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+[data-feature="glosario"] .glo-termino {
+  margin: 0;
+  font-size: 1.35rem;
+}
+[data-feature="glosario"] .glo-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+[data-feature="glosario"] .glo-clase-badge {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+[data-feature="glosario"] .glo-autor {
+  font-family: var(--mono);
+  font-size: .76rem;
+}
+[data-feature="glosario"] .glo-def {
+  margin: 0 0 14px;
+}
+
+/* Bloque destacado de Analogía */
+[data-feature="glosario"] .glo-analogia {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg));
+}
+[data-feature="glosario"] .glo-analogia-label {
+  display: block;
+  font-family: var(--mono);
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 3px;
+}
+[data-feature="glosario"] .glo-analogia-text {
+  margin: 0;
+  font-style: italic;
+}
+
+/* Ejemplos del grupo y formulario inline */
+[data-feature="glosario"] .glo-ej-section {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+[data-feature="glosario"] .glo-ej-head {
+  font-family: var(--mono);
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+[data-feature="glosario"] .glo-ej-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+[data-feature="glosario"] .glo-ej-item {
+  padding: 7px 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: .94rem;
+}
+[data-feature="glosario"] .glo-ej-item.is-new {
+  border-color: var(--ok);
+  border-left: 3px solid var(--ok);
+  background: color-mix(in srgb, var(--ok) 10%, var(--bg));
+}
+[data-feature="glosario"] .glo-ej-autor {
+  font-family: var(--mono);
+  font-size: .78rem;
+}
+[data-feature="glosario"] .glo-ej-empty {
+  margin: 0 0 10px;
+  font-size: .88rem;
+}
+[data-feature="glosario"] .glo-ej-form input {
+  font-family: var(--sans);
+  font-size: .92rem;
+  padding: 8px 10px;
+}
+[data-feature="glosario"] .glo-ej-btn {
+  padding: 8px 13px;
+  font-size: .84rem;
+}
+[data-feature="glosario"] .glo-ej-err {
+  margin: 6px 0 0;
+  min-height: 0;
+}
+
+@media (max-width: 560px) {
+  [data-feature="glosario"] .glo-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
