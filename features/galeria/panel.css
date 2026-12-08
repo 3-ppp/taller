@@ -1,13 +1,39 @@
-/* Galería del Lab (Persona B): todo encerrado bajo [data-feature="galeria"]. */
+/* Galería del Lab (Persona B): Ruleta interactiva + previsualización. Todo bajo [data-feature="galeria"]. */
 
-/* Buscador y estado */
+/* Buscador, categorías y estado */
 [data-feature="galeria"] .galeria-barra {
-  margin: 20px 0 8px;
+  margin: 20px 0 14px;
   display: grid;
-  gap: 6px;
+  gap: 10px;
 }
 [data-feature="galeria"] .galeria-barra input {
   width: 100%;
+}
+[data-feature="galeria"] .galeria-categorias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+[data-feature="galeria"] .galeria-cat-btn {
+  padding: 6px 12px;
+  font-size: .85rem;
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+[data-feature="galeria"] .galeria-cat-btn:hover {
+  border-color: var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+}
+[data-feature="galeria"] .galeria-cat-btn[aria-pressed="true"],
+[data-feature="galeria"] .galeria-cat-btn[aria-pressed="true"]:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }
 [data-feature="galeria"] .galeria-estado {
   font-family: var(--mono);
@@ -15,25 +41,285 @@
   margin: 0;
 }
 
-/* Grilla */
-[data-feature="galeria"] .galeria-grilla {
+/* Escenario de la Ruleta (adaptado a la paleta del taller + bordes dorados y gajos de colores) */
+[data-feature="galeria"] .galeria-ruleta-stage {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--accent);
+  padding: 24px 18px 20px;
+  margin: 12px 0 18px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  justify-items: center;
   gap: 14px;
-  align-items: start;
+  text-align: center;
 }
+[data-feature="galeria"] .galeria-ruleta-stage[hidden] {
+  display: none;
+}
+[data-feature="galeria"] .galeria-stage-head {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+[data-feature="galeria"] .galeria-stage-titulo {
+  font-size: clamp(1.3rem, 3.8vw, 1.85rem);
+  font-weight: 800;
+  letter-spacing: .06em;
+  color: var(--ink);
+  line-height: 1.05;
+}
+[data-feature="galeria"] .galeria-stage-cinta {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--mono);
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  padding: 3px 10px;
+}
+
+/* Marco y rueda SVG */
+[data-feature="galeria"] .galeria-rueda-marco {
+  position: relative;
+  width: min(560px, 100%);
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
+}
+[data-feature="galeria"] .galeria-puntero {
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  width: 0;
+  height: 0;
+  border-left: 15px solid transparent;
+  border-right: 15px solid transparent;
+  border-top: 28px solid #d4a644;
+  filter: drop-shadow(0 2px 3px rgba(16, 18, 22, .45));
+}
+[data-feature="galeria"] .galeria-rueda-rotador {
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+[data-feature="galeria"] .galeria-rueda-rotador.arrastrando {
+  cursor: grabbing;
+}
+[data-feature="galeria"] .galeria-ruleta-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+[data-feature="galeria"] .galeria-aro-exterior {
+  fill: #1b1f2a;
+  stroke: #d4a644;
+  stroke-width: 8;
+}
+[data-feature="galeria"] .galeria-aro-interior {
+  fill: none;
+  stroke: #e7c56e;
+  stroke-width: 4;
+  pointer-events: none;
+}
+[data-feature="galeria"] .galeria-gajo {
+  cursor: pointer;
+  outline: none;
+}
+[data-feature="galeria"] .galeria-gajo-forma {
+  stroke: #1b1f2a;
+  stroke-width: 2;
+  transition: filter .15s, stroke .15s;
+}
+[data-feature="galeria"] .galeria-gajo:hover .galeria-gajo-forma,
+[data-feature="galeria"] .galeria-gajo:focus-visible .galeria-gajo-forma {
+  filter: brightness(1.1);
+}
+[data-feature="galeria"] .galeria-gajo.activo .galeria-gajo-forma {
+  stroke: #fff3c4;
+  stroke-width: 4;
+  filter: brightness(1.06);
+}
+[data-feature="galeria"] .galeria-gajo-texto {
+  font-family: var(--sans);
+  font-weight: 750;
+  letter-spacing: .01em;
+  user-select: none;
+  cursor: pointer;
+}
+[data-feature="galeria"] .galeria-gajo-texto:hover {
+  text-decoration: underline;
+}
+
+/* Botón central dorado */
+[data-feature="galeria"] .galeria-centro-btn {
+  position: absolute;
+  z-index: 3;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  padding: 0;
+  border: 3px solid #fff3c4;
+  background: radial-gradient(circle at 35% 30%, #f9e29c 0%, #d4a644 65%, #9c7222 100%);
+  color: #1a1508;
+  font-family: var(--mono);
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+  box-shadow: 0 3px 12px rgba(16, 18, 22, .35);
+  transition: transform .15s, filter .15s;
+}
+[data-feature="galeria"] .galeria-centro-btn:hover {
+  transform: scale(1.06);
+  filter: brightness(1.06);
+  background: radial-gradient(circle at 35% 30%, #fff0b8 0%, #e0b34f 65%, #a87b26 100%);
+  border-color: #ffffff;
+  color: #1a1508;
+}
+[data-feature="galeria"] .galeria-centro-btn:disabled {
+  opacity: .75;
+  transform: none;
+}
+
+/* Anuncio del proyecto elegido y controles de la ruleta */
+[data-feature="galeria"] .galeria-anuncio {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  min-height: 76px;
+}
+[data-feature="galeria"] .galeria-anuncio-kicker {
+  font-family: var(--mono);
+  font-size: .75rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+[data-feature="galeria"] .galeria-anuncio-titulo {
+  font-size: 1.15rem;
+  font-weight: 750;
+  color: var(--ink);
+  line-height: 1.25;
+}
+[data-feature="galeria"] .galeria-btn-entrar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 1px solid var(--accent);
+  font-size: .88rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition: opacity .15s, background .15s;
+}
+[data-feature="galeria"] .galeria-btn-entrar:hover {
+  color: var(--accent-ink);
+  opacity: .9;
+}
+[data-feature="galeria"] .galeria-anuncio-girando {
+  font-family: var(--mono);
+  font-size: .9rem;
+  color: var(--accent);
+  font-weight: 600;
+  align-self: center;
+}
+[data-feature="galeria"] .galeria-stage-controles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+[data-feature="galeria"] .galeria-btn-girar {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  padding: 10px 22px;
+}
+[data-feature="galeria"] .galeria-btn-girar:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+[data-feature="galeria"] .galeria-btn-paso {
+  color: var(--ink);
+  border-color: var(--line);
+}
+[data-feature="galeria"] .galeria-btn-paso:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+[data-feature="galeria"] .galeria-stage-ayuda {
+  margin: 0;
+  font-size: .8rem;
+  color: var(--muted);
+  max-width: 540px;
+}
+
+/* Tarjeta del proyecto seleccionado (abajo de la ruleta) */
 [data-feature="galeria"] .galeria-card {
   margin: 0;
   display: grid;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
-[data-feature="galeria"] .galeria-card[hidden] {
-  display: none;
+[data-feature="galeria"] .galeria-card-head {
+  gap: 12px;
+}
+[data-feature="galeria"] .galeria-card-titulos {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+[data-feature="galeria"] .galeria-badges {
+  gap: 8px;
+}
+[data-feature="galeria"] .galeria-punto-color {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+  border: 1px solid var(--ink);
+  flex: none;
+}
+[data-feature="galeria"] .galeria-badge-cat {
+  font-family: var(--mono);
+  font-size: .72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+}
+[data-feature="galeria"] .galeria-tuyo-pill {
+  font-family: var(--mono);
+  font-size: .72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  padding: 2px 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 [data-feature="galeria"] .galeria-card h2 {
   margin: 0;
   overflow-wrap: anywhere;
+}
+[data-feature="galeria"] .galeria-titulo-link {
+  text-decoration: none;
+}
+[data-feature="galeria"] .galeria-titulo-link:hover {
+  text-decoration: underline;
 }
 [data-feature="galeria"] .galeria-meta {
   margin: 0;
@@ -49,16 +335,18 @@
 }
 [data-feature="galeria"] .galeria-acciones {
   gap: 8px;
+  flex-shrink: 0;
 }
 [data-feature="galeria"] .galeria-abrir {
   font-weight: 600;
 }
 
-/* Vista previa expandible */
+/* Vista previa interactiva (grande y usable debajo de la ruleta) */
 [data-feature="galeria"] .galeria-preview {
   border: 1px solid var(--line);
-  background: #fff;
-  aspect-ratio: 4 / 3;
+  background: #ffffff;
+  width: 100%;
+  height: 500px;
 }
 [data-feature="galeria"] .galeria-preview[hidden] {
   display: none;
@@ -68,6 +356,62 @@
   height: 100%;
   border: 0;
   display: block;
+}
+
+/* Calificación 1 a 5 estrellas */
+[data-feature="galeria"] .galeria-estrellas-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+[data-feature="galeria"] .galeria-estrellas-label {
+  font-family: var(--mono);
+  font-size: .78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--muted);
+}
+[data-feature="galeria"] .galeria-estrellas-fila {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+[data-feature="galeria"] .galeria-estrella {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  padding: 2px 5px;
+  font-size: 1.45rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform .12s, color .12s;
+}
+[data-feature="galeria"] .galeria-estrella:hover {
+  background: transparent;
+  border-color: transparent;
+  color: #d4a644;
+  transform: scale(1.16);
+}
+[data-feature="galeria"] .galeria-estrella.activa,
+[data-feature="galeria"] .galeria-estrella.activa:hover {
+  background: transparent;
+  border-color: transparent;
+  color: #d4a644;
+}
+[data-feature="galeria"] .galeria-estrella:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+  transform: none;
+}
+[data-feature="galeria"] .galeria-estrellas-resumen {
+  font-family: var(--mono);
+  font-size: .82rem;
+  color: var(--ink);
 }
 
 /* Reacciones */
@@ -108,9 +452,6 @@
 /* Proyecto propio y creador */
 [data-feature="galeria"] .galeria-card-mia {
   border-left: 3px solid var(--accent);
-}
-[data-feature="galeria"] .galeria-tuyo {
-  margin: 0;
 }
 [data-feature="galeria"] .galeria-propio {
   margin: 0;
@@ -202,4 +543,18 @@
 }
 [data-feature="galeria"] .galeria-form input {
   font-family: var(--sans);
+}
+
+@media (max-width: 600px) {
+  [data-feature="galeria"] .galeria-ruleta-stage {
+    padding: 18px 12px 16px;
+  }
+  [data-feature="galeria"] .galeria-centro-btn {
+    width: 60px;
+    height: 60px;
+    font-size: .7rem;
+  }
+  [data-feature="galeria"] .galeria-preview {
+    height: 400px;
+  }
 }

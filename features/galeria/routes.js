@@ -1,5 +1,5 @@
-// Galería del Lab (Persona A): combina los proyectos de la API del Lab con las reacciones
-// y los comentarios guardados en PostgreSQL. De `users` solo se lee `id` y `name`.
+// Galería del Lab (Persona A): combina los proyectos de la API del Lab con las reacciones,
+// calificaciones (1 a 5 estrellas) y comentarios guardados en PostgreSQL. De `users` solo se lee `id` y `name`.
 
 const TIPOS = ["creativo", "util", "prolijo", "defectuoso", "mal_diseno"];
 const PROJECT_ID_RE = /^[a-z0-9][a-z0-9-]{0,38}$/;
@@ -7,6 +7,10 @@ const CACHE_MS = 60_000;
 
 function conteoVacio() {
   return Object.fromEntries(TIPOS.map((t) => [t, 0]));
+}
+
+function estrellasVacias() {
+  return { promedio: 0, cantidad: 0, mia: null };
 }
 
 // El proyecto del Lab de cada alumno se llama como su usuario de GitHub. Ese usuario sale de la
@@ -77,6 +81,22 @@ export default function register({ router, db, needUser, needCourse, wrap, broad
     return { reacciones, mis_reacciones };
   }
 
+  async function estrellasDe(projectId, userId) {
+    const { rows } = await db.query(
+      `select count(*)::int as cantidad,
+              coalesce(round(avg(estrellas)::numeric, 1), 0)::float as promedio,
+              max(case when user_id = $2 then estrellas end)::int as mia
+       from lab_estrellas where project_id = $1`,
+      [projectId, userId]
+    );
+    const r = rows[0] || {};
+    return {
+      promedio: Number(r.promedio || 0),
+      cantidad: Number(r.cantidad || 0),
+      mia: r.mia ?? null,
+    };
+  }
+
   // Devuelve un Map user_id -> usuario de GitHub (solo para los ids pedidos).
   async function githubDeUsuarios(userIds) {
     const ids = [...new Set(userIds)];
@@ -102,11 +122,11 @@ export default function register({ router, db, needUser, needCourse, wrap, broad
     return projectId;
   }
 
-  // 1. Listar proyectos del Lab con reacciones y comentarios
+  // 1. Listar proyectos del Lab con reacciones, estrellas y comentarios
   router.get("/", needUser, needCourse, wrap(async (req, res) => {
     const { proyectos, sin_conexion } = await proyectosDelLab();
 
-    const [reac, mias, coms] = await Promise.all([
+    const [reac, mias, coms, estProm, estMias] = await Promise.all([
       db.query(`select project_id, tipo, count(*)::int as total from lab_reacciones group by project_id, tipo`),
       db.query(`select project_id, tipo from lab_reacciones where user_id = $1`, [req.user.id]),
       db.query(
@@ -117,11 +137,18 @@ export default function register({ router, db, needUser, needCourse, wrap, broad
          left join users pu on pu.id = pc.user_id
          order by c.created_at asc, c.id asc`
       ),
+      db.query(
+        `select project_id, count(*)::int as cantidad, coalesce(round(avg(estrellas)::numeric, 1), 0)::float as promedio
+         from lab_estrellas group by project_id`
+      ),
+      db.query(`select project_id, estrellas from lab_estrellas where user_id = $1`, [req.user.id]),
     ]);
 
     const porProyecto = new Map();
     const de = (id) => {
-      if (!porProyecto.has(id)) porProyecto.set(id, { reacciones: conteoVacio(), mis_reacciones: [], comentarios: [] });
+      if (!porProyecto.has(id)) {
+        porProyecto.set(id, { reacciones: conteoVacio(), mis_reacciones: [], estrellas: estrellasVacias(), comentarios: [] });
+      }
       return porProyecto.get(id);
     };
     const github = await githubDeUsuarios([req.user.id, ...coms.rows.map((c) => c.user_id)]);
@@ -129,13 +156,18 @@ export default function register({ router, db, needUser, needCourse, wrap, broad
 
     for (const r of reac.rows) if (TIPOS.includes(r.tipo)) de(r.project_id).reacciones[r.tipo] = r.total;
     for (const r of mias.rows) if (TIPOS.includes(r.tipo)) de(r.project_id).mis_reacciones.push(r.tipo);
+    for (const e of estProm.rows) {
+      de(e.project_id).estrellas.promedio = Number(e.promedio || 0);
+      de(e.project_id).estrellas.cantidad = Number(e.cantidad || 0);
+    }
+    for (const e of estMias.rows) de(e.project_id).estrellas.mia = Number(e.estrellas);
     for (const c of coms.rows) de(c.project_id).comentarios.push({ ...c, es_creador: github.get(c.user_id) === c.project_id });
 
     res.set("Cache-Control", "no-store");
     res.json({
       sin_conexion,
       proyectos: proyectos.map((p) => {
-        const extra = porProyecto.get(p.id) || { reacciones: conteoVacio(), mis_reacciones: [], comentarios: [] };
+        const extra = porProyecto.get(p.id) || { reacciones: conteoVacio(), mis_reacciones: [], estrellas: estrellasVacias(), comentarios: [] };
         return { ...p, es_mio: p.id === miProyecto, ...extra };
       }),
     });
@@ -168,6 +200,27 @@ export default function register({ router, db, needUser, needCourse, wrap, broad
     }
     const { reacciones, mis_reacciones } = await reaccionesDe(projectId, req.user.id);
     res.json({ ok: true, activa, reacciones, mis_reacciones });
+  }));
+
+  // 2b. Calificar un proyecto de 1 a 5 estrellas (un voto por persona y proyecto, actualizable)
+  router.post("/:projectId/estrellas", needUser, needCourse, wrap(async (req, res) => {
+    const projectId = validarProjectId(req, res);
+    if (!projectId) return;
+    const estrellas = Number(req.body?.estrellas);
+    if (!Number.isInteger(estrellas) || estrellas < 1 || estrellas > 5) {
+      return res.status(400).json({ error: "Elegí una calificación de 1 a 5 estrellas" });
+    }
+    const github = await githubDeUsuarios([req.user.id]);
+    if (github.get(req.user.id) === projectId) {
+      return res.status(403).json({ error: "No podés calificar tu propio proyecto" });
+    }
+    await db.query(
+      `insert into lab_estrellas (project_id, user_id, estrellas) values ($1, $2, $3)
+       on conflict (project_id, user_id) do update set estrellas = excluded.estrellas, created_at = now()`,
+      [projectId, req.user.id, estrellas]
+    );
+    const resumen = await estrellasDe(projectId, req.user.id);
+    res.json({ ok: true, estrellas: resumen });
   }));
 
   // 3. Comentar un proyecto
