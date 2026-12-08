@@ -1,4 +1,4 @@
--- Galería del Lab (Persona A): reacciones y comentarios sobre los proyectos de lab.puaj.club.
+-- Galería del Lab (Persona A): reacciones, calificaciones (1-5 estrellas) y comentarios sobre los proyectos de lab.puaj.club.
 -- Los proyectos en sí no se guardan acá: vienen de la API del Lab y se identifican por su id (texto).
 
 create table if not exists lab_reacciones (
@@ -8,6 +8,15 @@ create table if not exists lab_reacciones (
   tipo text not null,
   created_at timestamptz not null default now(),
   unique (project_id, user_id, tipo)
+);
+
+create table if not exists lab_estrellas (
+  id serial primary key,
+  project_id text not null,
+  user_id int not null references users(id) on delete cascade,
+  estrellas int not null check (estrellas between 1 and 5),
+  created_at timestamptz not null default now(),
+  unique (project_id, user_id)
 );
 
 create table if not exists lab_comentarios (

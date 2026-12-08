@@ -12,9 +12,9 @@ Antes de empezar, pónganse de acuerdo en estos 3 puntos:
 ### Lo que acordamos
 
 1. **Reacciones:** las 3 originales más 2 nuevas: `["creativo", "util", "prolijo", "defectuoso", "mal_diseno"]`. En pantalla: **Creativo**, **Útil**, **Prolijo**, **Defectuoso** y **Mal diseño**.
-2. **Orden de la galería:** como vienen del Lab (sin reordenar).
-3. **Vista previa:** cada tarjeta tiene un botón **"Ver vista previa"** que muestra u oculta el `<iframe sandbox>`. El iframe se crea solo cuando se expande.
-4. **Proyecto propio:** nadie puede votar su propio proyecto, y cuando el creador comenta en su proyecto, al lado de su nombre aparece **(creador de la app)**.
+2. **Orden y presentación de la galería (Ruleta interactiva):** los proyectos del Lab se muestran como una **ruleta interactiva** (con bordes dorados y gajos de colores con el título completo de cada página), que se puede girar con el botón **Girar** o arrastrando con el mouse/dedo, filtrar por **4 categorías** (`Juegos`, `Sociedad`, `Historia`, `Cultura`) y buscar por texto. Debajo de la ruleta aparece el proyecto seleccionado con su botón **Entrar a la página ↗** y su previsualización interactiva (`<iframe sandbox>`) lista para usar (con botón para ocultar/mostrar).
+3. **Calificación de 1 a 5 estrellas:** debajo de la previsualización cada persona puede votar del 1 al 5 (un voto actualizable por usuario y proyecto). Nadie puede calificar su propio proyecto (`403`).
+4. **Proyecto propio:** nadie puede votar su propio proyecto (ni reacciones ni estrellas), y cuando el creador comenta en su proyecto, al lado de su nombre aparece **(creador de la app)**.
    - El proyecto del Lab de cada alumno se llama como su usuario de GitHub. Ese usuario se toma de la tarea de Clase 2 **"Tu usuario de GitHub y tu agente"** (`e5-usuario` en `submissions`): la primera palabra de lo que escribió (ej. `"maria-lopez, Antigravity"` → `maria-lopez`).
    - El texto de esa tarea nunca se devuelve; solo se usa en el servidor para calcular `es_mio` y `es_creador`.
    - Si alguien no completó esa tarea, no se lo reconoce como creador.
@@ -51,16 +51,17 @@ El servidor recibe `labUrl` en `register({ ..., labUrl })` (por defecto `https:/
 
 ---
 
-## Tablas sugeridas (`schema.sql`)
+## Tablas (`schema.sql`)
 
 - `lab_reacciones`: `id serial primary key`, `project_id text not null`, `user_id int not null references users(id) on delete cascade`, `tipo text not null`, `created_at timestamptz not null default now()`, `unique (project_id, user_id, tipo)`
-- `lab_comentarios`: `id serial primary key`, `project_id text not null`, `user_id int not null references users(id) on delete cascade`, `texto text not null`, `created_at timestamptz not null default now()`, `parent_id int references lab_comentarios(id) on delete set null` y `es_docente boolean not null default false` (agregadas con `alter table ... add column if not exists`)
+- `lab_estrellas`: `id serial primary key`, `project_id text not null`, `user_id int not null references users(id) on delete cascade`, `estrellas int not null check (estrellas between 1 and 5)`, `created_at timestamptz not null default now()`, `unique (project_id, user_id)`
+- `lab_comentarios`: `id serial primary key`, `project_id text not null`, `user_id int not null references users(id) on delete cascade`, `texto text not null`, `created_at timestamptz not null default now()`, `parent_id int references lab_comentarios(id) on delete set null` y `es_docente boolean not null default false`
 
 ---
 
 ## Endpoints
 
-### 1. Listar proyectos del Lab con reacciones y comentarios
+### 1. Listar proyectos del Lab con reacciones, estrellas y comentarios
 
 `GET /api/f/galeria`
 
@@ -79,6 +80,7 @@ El servidor recibe `labUrl` en `register({ ..., labUrl })` (por defecto `https:/
       "es_mio": false,
       "reacciones": { "creativo": 3, "util": 1, "prolijo": 2, "defectuoso": 0, "mal_diseno": 1 },
       "mis_reacciones": ["creativo"],
+      "estrellas": { "promedio": 4.5, "cantidad": 2, "mia": 5 },
       "comentarios": [
         {
           "id": 4,
@@ -105,24 +107,34 @@ El servidor recibe `labUrl` en `register({ ..., labUrl })` (por defecto `https:/
 - Validar `projectId` (`^[a-z0-9][a-z0-9-]{0,38}$`).
 - Body: `{ "tipo": "creativo" }` (`"creativo" | "util" | "prolijo" | "defectuoso" | "mal_diseno"`).
 - Toggle: si ya existe `(projectId, req.user.id, tipo)` la borra; si no existe la inserta.
-- Respuesta `200`: `{ "ok": true, "activa": true, "reacciones": { "creativo": 4, "util": 1, "prolijo": 2, "defectuoso": 0, "mal_diseno": 1 }, "mis_reacciones": ["creativo"] }`
+- Respuesta `200`: `{ "ok": true, "activa": true, "reacciones": { ... }, "mis_reacciones": ["creativo"] }`
 - Error `400`: `projectId` o `tipo` inválido.
-- Error `403`: si es el proyecto propio y la reacción no existía (quitar una reacción vieja sí se permite).
+- Error `403`: si es el proyecto propio y la reacción no existía.
 
-### 3. Comentar un proyecto
+### 3. Calificar con estrellas (1 a 5)
+
+`POST /api/f/galeria/:projectId/estrellas`
+
+- Validar `projectId` (`^[a-z0-9][a-z0-9-]{0,38}$`) y `estrellas` entero entre `1` y `5`.
+- Body: `{ "estrellas": 5 }`.
+- Upsert: guarda o actualiza el voto del usuario para ese proyecto (`unique (project_id, user_id)`).
+- Respuesta `200`: `{ "ok": true, "estrellas": { "promedio": 4.5, "cantidad": 2, "mia": 5 } }`
+- Error `400`: `projectId` o calificación fuera de 1..5.
+- Error `403`: si es el proyecto propio.
+
+### 4. Comentar un proyecto
 
 `POST /api/f/galeria/:projectId/comentarios`
 
 - Validar `projectId` (`^[a-z0-9][a-z0-9-]{0,38}$`).
-- Body: `{ "texto": "string (1..400)", "parent_id": 4 }` (`parent_id` es opcional: el id del comentario que se responde).
-- Respuesta `201`: `{ "comentario": { ... } }` (incluye `es_creador`, `es_docente`, `parent_id` y `respuesta_a`, el nombre de quien escribió el comentario respondido).
-- Error `400`: `projectId` inválido, texto vacío / mayor a 400 caracteres, o `parent_id` que no existe o es de otro proyecto.
+- Body: `{ "texto": "string (1..400)", "parent_id": 4 }` (`parent_id` es opcional).
+- Respuesta `201`: `{ "comentario": { ... } }`
+- Error `400`: `projectId` inválido, texto vacío / mayor a 400 caracteres, o `parent_id` inválido.
 
-### 4. Borrar un comentario
+### 5. Borrar un comentario
 
 `DELETE /api/f/galeria/comentarios/:id`
 
-- Permisos: solo el autor del comentario (`comentario.user_id === req.user.id`) o `req.user.role === "admin"`.
+- Solo el autor del comentario o el docente (`role === "admin"`).
 - Respuesta `200`: `{ "ok": true }`
-- Error `403`: si pertenece a otra persona.
-- Error `404`: comentario no encontrado.
+- Errores `400`, `403`, `404`.
